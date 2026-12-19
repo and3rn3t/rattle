@@ -1,0 +1,7 @@
+-- The ledger demo: a specification of the `bank` example program
+-- (rattle/tests/first_programs/bank) and proofs about it.
+--
+-- In a Rattle crate, files like this live in `specs/` and `proofs/`, and the
+-- function contracts (`ensures { .. }`) in `.rt` files refer to them.
+
+pub mod Ledger
