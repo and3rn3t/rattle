@@ -88,6 +88,23 @@ The strip takes over the explaining sentence that each result line has today, so
 
 A closed-by-default panel under the stage, for the second audience. It says, in a few sentences: the game is written in Rust with Leptos and compiled to WebAssembly; the grid is a shader running on the visitor's graphics card; the sparks are a small physics simulation; the referee is AnTT, on the server, and nothing about an answer is in the page. It shows the size of the download, links to the source, and has a switch for a small readout in a corner of the stage: frames per second and the number of live particles.
 
+### On an iPhone
+
+Added after the design was approved, at the owner's request: "optimize it for iPhone usage, particularly using Apple HIG". The game stays a web page; this is what Apple's Human Interface Guidelines ask of it in Safari.
+
+- **Touch targets.** Every button, field, switch and link a player has to press is at least 44 by 44 points, with space between neighbours. The two bet buttons sit side by side across the width, where a thumb reaches them.
+- **Text size.** On an iPhone the stage follows the reader's text size setting (Dynamic Type). Body text is 17 points at the default setting and nothing is smaller than 11. The page can still be zoomed, and the layout holds at the largest ordinary text size.
+- **Typeface.** The system's own: San Francisco for sentences and its monospaced cut for the console headings. No font is downloaded.
+- **Typing a guess.** The number pad comes up, not the full keyboard. Safari does not zoom in when a field is focused. The return key checks the guess. The field being typed in stays in view above the keyboard.
+- **Touch feedback.** A pressed button shows it at once. Nothing depends on hovering. A double tap does not zoom the page.
+- **Sharing.** On a device with a share sheet, the end screen's button says "Share result" and opens it. Elsewhere it copies, as today.
+- **Add to Home Screen.** The game can be added to the Home Screen with its own icon and name, and then opens full screen at the game. It still needs the network, because the referee is on the server.
+- **Safe areas and turning the phone.** Nothing sits under the notch or the home indicator, and the game works in landscape.
+- **Battery and the graphics card.** Canvases are drawn at no more than twice the screen's point size (an iPhone's screen has three pixels to a point). Low Power Mode halves Safari's frame rate; that is not a slow device, and the game does not step down for it. If Safari takes the graphics context away, as it does for a page in the background, the stage falls back to its still gradient and nothing breaks.
+- **Reduce Motion** on the phone is the reduced-motion setting already in this design.
+
+Safari gives a web page no way to make the phone vibrate, so there are no haptics.
+
 ## Goals, non-goals, anti-goals
 
 **Goals**
@@ -103,6 +120,8 @@ A closed-by-default panel under the stage, for the second audience. It says, in 
 - Sound.
 - Pictures that act out a rule with numbers, such as a health bar that drops. The page would have to work out results itself.
 - Changing the checker, the Worker, the rounds' texts or the scoring.
+- A native iPhone app, the App Store, or playing offline.
+- Haptics.
 
 **Anti-goals**
 - **A picture that says something AnTT did not.** Every picture reacts to the checker's reply and to nothing else. The page still holds no answers.
@@ -164,7 +183,9 @@ For the look, the owner picked "Arcade neon" over "Bold and bouncy" (bright, rou
   - with reduced motion set, no animation runs, no particle is drawn, and the same words are present;
   - with WebGL switched off, the game plays a round and shows its result;
   - when the game's download fails, the stage shows its plain message;
-  - nothing scrolls sideways at 390 px.
+  - nothing scrolls sideways at 390 px;
+  - as an iPhone (a phone's screen, touch, and its browser's name): every control is at least 44 by 44, a guess field asks for the number pad and has text of 16 px or more, a round can be played by tapping, and nothing scrolls sideways upright, in landscape, or with larger text.
+- **Safari's engine.** In CI, one short game is also played in WebKit, the engine Safari is built on. This is the nearest thing to an iPhone that can be automated here; a real iPhone is checked by the owner.
 - **The build** stops if a round names a picture that does not exist, if an answer is in the page or the compiled game, or if the download is over its budget.
 - **By eye:** screenshots at desktop width and phone width, of the rules card, a round, each outcome and the end screen, with the effects on, with reduced motion, and without WebGL.
 - **On the live site,** after deploying: one round that holds and one that breaks, as before.
