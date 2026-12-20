@@ -1,0 +1,84 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from native.Bool use ltb
+from std.Bool use cond
+from std.List use List, [], ◌∷◌
+from std.Path use refl, ◌≡◌
+
+-- Two accounts with their balances in cents, as in the bank program.
+pub record Bank : Type 0 where
+  pub ines : ℕ
+  pub tomas : ℕ
+
+abbrev pub total : Bank → ℕ
+total b = b.ines + b.tomas
+
+-- Moves `cents` from Ines to Tomas, or does nothing if she has too little.
+-- This is the same rule as `Bank::transfer`: check the funds, then move them.
+abbrev pub pay_tomas : ℕ → Bank → Bank
+pay_tomas cents b =
+  cond (ltb b.ines cents) b (record { ines = b.ines - cents; tomas = b.tomas + cents })
+
+abbrev pub pay_ines : ℕ → Bank → Bank
+pay_ines cents b =
+  cond (ltb b.tomas cents) b (record { ines = b.ines + cents; tomas = b.tomas - cents })
+
+-- One step of a history: who pays, and how much.
+pub data Payment : Type 0 where
+  to_tomas : ℕ → Payment
+  to_ines : ℕ → Payment
+
+abbrev pub apply : Payment → Bank → Bank
+apply (to_tomas c) b = pay_tomas c b
+apply (to_ines c) b = pay_ines c b
+
+-- Replays a whole history of payments, oldest first.
+abbrev pub replay : List Payment → Bank → Bank
+replay [] b = b
+replay (p ∷ ps) b = replay ps (apply p b)
+
+----------------------------------------------------------------------------
+-- 1. It runs. AnTT evaluates the specification on the bank program's own
+--    inputs and gets the totals that the program prints in expected.txt:
+--    Ines 95.30, Tomas 55.20, total 150.50.
+
+pub opening : Bank
+opening = record { ines = 12050; tomas = 3000 }
+
+pub history : List Payment
+history = to_tomas 2525 ∷ to_ines 90000 ∷ to_ines 5 ∷ []
+
+pub matches_the_program : replay history opening ≡ record { ines = 9530; tomas = 5520 }
+unfolding opening history
+matches_the_program = refl
+
+----------------------------------------------------------------------------
+-- 2. It is right for every input, not just the ones we tried.
+--    A test checks one history. These theorems cover all of them.
+
+-- No payment creates or destroys money.
+pub pay_tomas_keeps_total : (c : ℕ) (b : Bank) → total (pay_tomas c b) ≡ total b
+pay_tomas_keeps_total c b = grind
+
+pub pay_ines_keeps_total : (c : ℕ) (b : Bank) → total (pay_ines c b) ≡ total b
+pay_ines_keeps_total c b = grind
+
+pub apply_keeps_total : (p : Payment) (b : Bank) → total (apply p b) ≡ total b
+apply_keeps_total (to_tomas c) b = pay_tomas_keeps_total c b
+apply_keeps_total (to_ines c) b = pay_ines_keeps_total c b
+
+-- So no history of payments, of any length, changes the total.
+-- Tactics do no induction: the recursive call is the induction hypothesis.
+pub replay_keeps_total : (ps : List Payment) (b : Bank) → total (replay ps b) ≡ total b
+replay_keeps_total [] b = refl
+replay_keeps_total (p ∷ ps) b =
+  let rest : total (replay ps (apply p b)) ≡ total (apply p b) = replay_keeps_total ps (apply p b) in
+  let step : total (apply p b) ≡ total b = apply_keeps_total p b in
+  omega (rest, step)
+
+-- A payment that would overdraw is refused, and leaves the bank as it was.
+pub overdraft_refused : (c : ℕ) (b : Bank) → b.ines < c → pay_tomas c b ≡ b
+overdraft_refused c b short = grind
+
+-- A payment that goes through takes exactly `c` from Ines.
+pub payment_exact : (c : ℕ) (b : Bank) → c ≤ b.ines → (pay_tomas c b).ines + c ≡ b.ines
+payment_exact c b enough = grind

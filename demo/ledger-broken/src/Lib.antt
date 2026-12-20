@@ -1,0 +1,20 @@
+-- The same bank, with the bug that the funds check is skipped.
+-- AnTT has to refuse the claim below, and print values that break it.
+
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌
+from std.Path use ◌≡◌
+
+pub record Bank : Type 0 where
+  pub ines : ℕ
+  pub tomas : ℕ
+
+abbrev pub total : Bank → ℕ
+total b = b.ines + b.tomas
+
+-- Bug: no check that Ines has `cents`. On ℕ, subtraction stops at 0,
+-- so an overdraft quietly creates money for Tomas.
+abbrev pub pay_tomas : ℕ → Bank → Bank
+pay_tomas cents b = record { ines = b.ines - cents; tomas = b.tomas + cents }
+
+pub pay_tomas_keeps_total : (c : ℕ) (b : Bank) → total (pay_tomas c b) ≡ total b
+pay_tomas_keeps_total c b = grind

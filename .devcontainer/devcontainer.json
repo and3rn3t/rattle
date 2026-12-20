@@ -1,0 +1,14 @@
+{
+  // A development container for trying Rattle, such as a GitHub Codespace.
+  // The compiler's bootstrap needs 32 GiB of memory, so ask for a large machine.
+  // On creation it builds AnTT (about 15 minutes); run `demo/setup.sh --full` for the compiler.
+  "name": "Rattle",
+  "build": { "dockerfile": "Dockerfile" },
+  "hostRequirements": { "cpus": 16, "memory": "32gb", "storage": "64gb" },
+  "postCreateCommand": "demo/setup.sh",
+  "customizations": {
+    "vscode": {
+      "extensions": ["rust-lang.rust-analyzer"]
+    }
+  }
+}
