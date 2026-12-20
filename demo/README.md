@@ -6,17 +6,30 @@ This folder sets up a machine to try Rattle and walks you through what makes it 
 demo/setup.sh            # builds AnTT, the proof checker: about 15 minutes, 9 GiB of memory
 demo/tour.sh             # checks the proofs below, and runs verified programs if the compiler is built
 demo/exercises/check.sh  # five short AnTT exercises to solve yourself, with hints
-demo/setup.sh --full     # also bootstraps the rattle compiler: 4 to 6 hours, 12 cores, 32 GiB of memory
+demo/setup.sh --full     # also gets the rattle compiler: a prebuilt one if published, else a 4 to 6 hour bootstrap
 ```
+
+New to Rattle? [How Rattle works](HOW_IT_WORKS.md) has a diagram of how a program becomes a verified executable, and of which parts you have to trust. [The glossary](GLOSSARY.md) explains the terms in plain words.
 
 ## Which machine to use
 
 | What you want | Needs | Where |
 |---|---|---|
 | See proofs checked (part 1 of the tour) | x86-64 Linux with AVX2, 9 GiB, gcc | Almost anywhere, including a Claude Code cloud session |
-| Compile and verify Rattle programs (part 2) | 32 GiB, ideally 12+ cores, Bazel | A large workstation, or a GitHub Codespace from [`.devcontainer/`](../.devcontainer/devcontainer.json), which asks for a 16-core, 32 GiB machine |
+| Compile and verify Rattle programs (part 2), with a prebuilt compiler | 16 GiB, Bazel | A workstation, or a GitHub Codespace from [`.devcontainer/`](../.devcontainer/devcontainer.json) |
+| Bootstrap the compiler yourself | 32 GiB, ideally 12+ cores | A large workstation, or a Codespace from `.devcontainer/`, which asks for a 16-core, 32 GiB machine |
 
-There is no prebuilt `rattle` binary: neither this fork nor `anthropics/rattle` publishes releases, so the compiler is built from source by [the bootstrap](../rattle/bootstrap/README.md). Once built, `rattle/build/rattle` can be copied to other x86-64 Linux machines, since it is statically linked.
+`anthropics/rattle` publishes no compiler binaries, so it has to be built from source by [the bootstrap](../rattle/bootstrap/README.md). Once built, `rattle/build/rattle` runs on other x86-64 Linux machines, since it is statically linked, so it only has to be built once for each version of the sources. `demo/setup.sh --full` first looks for one in this repository's [releases](https://github.com/and3rn3t/rattle/releases), and bootstraps only if none was built from exactly the same `rattle/`, `antt/` and `x86-model/`. A downloaded compiler is checked against its `SHA256SUMS`, which shows that it arrived whole, but you also trust whoever built it. To avoid that, use `demo/setup.sh --full --from-source`.
+
+### Publishing a prebuilt compiler
+
+Someone has to run the bootstrap once for each version of the sources. A Codespace from `.devcontainer/` is big enough:
+
+1. Create a Codespace on this repository from the commit you want to publish, for example `main`. It builds AnTT when it starts.
+2. Run `demo/setup.sh --full --from-source`. It takes 4 to 6 hours, and can be silent for an hour at a time.
+3. Run `demo/release.sh --publish`. It checks that the compiler was bootstrapped from the commit you are on and is statically linked. Then it packages it with its licenses and publishes a GitHub release named after the sources' key from `demo/source-key.sh`.
+
+`demo/release.sh` without `--publish` only writes the release to `rattle/build/release/`, so you can look at it first.
 
 ## What the tour shows
 

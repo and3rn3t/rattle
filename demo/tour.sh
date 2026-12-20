@@ -50,9 +50,11 @@ say "demo/READING_OUTPUT.md explains what AnTT's messages mean."
 
 title "Part 2: Rattle programs, verified and run"
 if [ ! -x "$root/rattle/build/rattle" ] || ! command -v bazel >/dev/null; then
-  say "Skipped: the compiler is not built. On a machine with 32 GiB of memory, run"
+  say "Skipped: the compiler is not set up. Run"
   say "    demo/setup.sh --full"
-  say "and then this tour again. Meanwhile, read these programs, which the build verifies:"
+  say "and then this tour again. It downloads a prebuilt compiler if one was published for these sources,"
+  say "which needs 16 GiB of memory to run, and otherwise bootstraps one, which needs 32 GiB and hours."
+  say "Meanwhile, read these programs, which the build verifies:"
   cat <<'LIST'
     rattle/tests/first_programs/bank/src/main.rt        ordinary Rust, proved memory safe with no proof written
     rattle/tests/first_programs/word_frequency/src/main.rt

@@ -7,7 +7,7 @@ demo/exercises/check.sh      # which exercises are solved
 demo/exercises/check.sh 2    # exercise 2 in full: what each hole has to prove, and any errors
 ```
 
-Open a file in `src/`, replace each `?name` with a proof, and check again. A `?name` is a hole: AnTT prints what it has to prove there, the goal, below the facts you may use. [Reading AnTT's output](../READING_OUTPUT.md) explains each kind of message.
+Open a file in `src/`, replace each `?name` with a proof, and check again. A `?name` is a hole: AnTT prints what it has to prove there, the goal, below the facts you may use. [Reading AnTT's output](../READING_OUTPUT.md) explains each kind of message, and [the glossary](../GLOSSARY.md) explains terms like tactic and induction.
 
 | # | File | You learn |
 |---|---|---|
