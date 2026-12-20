@@ -16,14 +16,15 @@ A website made from the demo kit's own pages, served at <https://rattle.andernet
 
 ```sh
 demo/setup.sh          # once: builds AnTT, which the tour needs
-demo/site/build.sh     # runs the tour, then writes the pages to demo/site/public/
-                       # and the checker's image context to demo/site/container/context/
+demo/site/build.sh     # compiles the game, runs the tour, then writes the pages to
+                       # demo/site/public/ and the checker's image context to
+                       # demo/site/container/context/
 demo/site/container/test.sh   # optional: builds the checker's image and tests it (needs Docker)
 (cd demo/site && npm run test:unit)   # optional: tests the game's scoring
 (cd demo/site && npm run test:e2e)    # optional: plays the game in a browser (needs Docker and a Chromium)
 ```
 
-`build.sh` needs Node.js. It stops on a link to a file that doesn't exist. Links to other files in the repository go to GitHub: to the repository that `origin` names, or `RATTLE_REPO` (owner/name), at `RATTLE_REF` (default `main`).
+`build.sh` needs Node.js, and Rust for the game: [`game/build.sh`](game/build.sh) compiles it to WebAssembly, with the Rust version that [`game/rust-toolchain.toml`](game/rust-toolchain.toml) names. It stops on a link to a file that doesn't exist. Links to other files in the repository go to GitHub: to the repository that `origin` names, or `RATTLE_REPO` (owner/name), at `RATTLE_REF` (default `main`).
 
 GitHub draws the Mermaid diagram in `HOW_IT_WORKS.md` itself, but the site shows a copy rendered ahead of time, in `pipeline.svg`. After changing the diagram, run `demo/site/render-diagram.sh`, which needs a Chrome or Chromium. The build refuses an SVG that is older than the diagram.
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Prepares the demo website for `npx cf deploy`: writes its pages to demo/site/public/ and the
-# playground's container to demo/site/container/context/. It runs part 1 of the tour for real,
-# so AnTT must be built (demo/setup.sh). Set TOUR_OUTPUT to a file of the tour's output to skip
-# that.
+# Prepares the demo website for `npx cf deploy`: compiles the game (game/build.sh, which needs
+# Rust), writes the pages to demo/site/public/ and the playground's container to
+# demo/site/container/context/. It runs part 1 of the tour for real, so AnTT must be built
+# (demo/setup.sh). Set TOUR_OUTPUT to a file of the tour's output to skip that.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
@@ -19,5 +19,6 @@ if [[ -z ${TOUR_OUTPUT:-} ]]; then
     exit 1
   }
 fi
+"$here/game/build.sh"
 TOUR_OUTPUT=$TOUR_OUTPUT node "$here/build.mjs"
 "$here/container/prepare.sh"
