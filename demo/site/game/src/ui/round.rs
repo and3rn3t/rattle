@@ -2,10 +2,13 @@
 
 use std::collections::BTreeMap;
 
-use leptos::ev::SubmitEvent;
+use std::time::Duration;
+
+use leptos::ev::{FocusEvent, SubmitEvent};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use serde_json::Value;
+use wasm_bindgen::JsCast;
 
 use super::drawings::{Crack, Flame, Shield};
 use super::{Act, RoundData, Store};
@@ -252,6 +255,27 @@ fn Miss(round: RoundData) -> impl IntoView {
     }
 }
 
+/// How long a phone's keyboard takes to open.
+const KEYBOARD_OPENS: Duration = Duration::from_millis(300);
+
+/// On a touch screen, brings a field that has just been focused to the middle of what is left
+/// of the screen once the keyboard is open, so that the keyboard does not cover it.
+fn keep_in_view(ev: FocusEvent) {
+    let touch = window().match_media("(pointer: coarse)").ok().flatten().is_some_and(|m| m.matches());
+    let Some(field) = ev.target().and_then(|t| t.dyn_into::<web_sys::Element>().ok()).filter(|_| touch) else { return };
+    set_timeout(
+        move || {
+            // Only if the player is still in this field.
+            if document().active_element().as_ref() == Some(&field) {
+                let middle = web_sys::ScrollIntoViewOptions::new();
+                middle.set_block(web_sys::ScrollLogicalPosition::Center);
+                field.scroll_into_view_with_scroll_into_view_options(&middle);
+            }
+        },
+        KEYBOARD_OPENS,
+    );
+}
+
 /// The fields for the numbers that break the claim.
 #[component]
 fn GuessForm(round: RoundData) -> impl IntoView {
@@ -285,10 +309,14 @@ fn GuessForm(round: RoundData) -> impl IntoView {
                         <input
                             id=id.clone()
                             type="text"
+                            // On a phone: the number keys, with "go" where "return" would be.
                             inputmode="numeric"
+                            pattern="[0-9,]*"
+                            enterkeyhint="go"
                             autocomplete="off"
                             size="9"
                             maxlength="9"
+                            on:focus=keep_in_view
                             prop:value=typed
                             aria-invalid=error.as_ref().map(|_| "true")
                             aria-describedby=error.as_ref().map(|_| format!("{id}-error"))

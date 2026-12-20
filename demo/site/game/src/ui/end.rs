@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use leptos::prelude::*;
 use leptos::task::spawn_local;
-use wasm_bindgen::JsCast;
+use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;
 
 use super::drawings::Badge;
@@ -29,6 +29,10 @@ pub fn End() -> impl IntoView {
     let row = squares.iter().enumerate().map(|(i, s)| view! { <span style=format!("--i: {i}")>{s.emoji()}</span> }).collect_view();
     let text = StoredValue::new(share_text(&squares, total));
     let shared = RwSignal::new(Shared::NotYet);
+    // A phone has a share sheet (Messages, AirDrop, Notes...); elsewhere the text is copied.
+    let sheet = StoredValue::new_local(
+        js_sys::Reflect::get(&window().navigator(), &"share".into()).ok().and_then(|share| share.dyn_into::<js_sys::Function>().ok()),
+    );
     let copy = move || {
         spawn_local(async move {
             let clipboard = js_sys::Reflect::get(&window().navigator(), &"clipboard".into())
@@ -52,6 +56,24 @@ pub fn End() -> impl IntoView {
             }
         });
     };
+    let share = move || {
+        let Some(sheet) = sheet.get_value() else { return copy() };
+        spawn_local(async move {
+            let what = js_sys::Object::new();
+            let _ = js_sys::Reflect::set(&what, &"text".into(), &text.get_value().into());
+            let opened = sheet.call1(&window().navigator(), &what).and_then(|sent| sent.dyn_into::<js_sys::Promise>());
+            let failed = match opened {
+                Ok(sent) => JsFuture::from(sent).await.err(),
+                Err(error) => Some(error),
+            };
+            // A player who closes the sheet has not failed to share. Anything else has: copy.
+            let closed = |error: &JsValue| js_sys::Reflect::get(error, &"name".into()).is_ok_and(|name| name == "AbortError");
+            if failed.is_some_and(|error| !closed(&error)) {
+                copy();
+            }
+        });
+    };
+    let label = if sheet.get_value().is_some() { "Share result" } else { "Copy result" };
     view! {
         <div class="card-box end">
             <h2 tabindex="-1">"Game over"</h2>
@@ -69,7 +91,7 @@ pub fn End() -> impl IntoView {
                         view! { <textarea readonly rows="3" class="share" aria-label="Your result">{text.get_value()}</textarea> }.into_any()
                     }
                     Shared::Copied => view! { <Act action="copy" label="Copied!" on_press=copy /> }.into_any(),
-                    Shared::NotYet => view! { <Act action="copy" label="Copy result" on_press=copy /> }.into_any(),
+                    Shared::NotYet => view! { <Act action="copy" label=label on_press=share /> }.into_any(),
                 }}
                 <Act action="again" label="Play again" class="primary" on_press=move || store.start() />
             </p>

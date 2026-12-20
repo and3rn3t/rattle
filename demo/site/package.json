@@ -6,6 +6,7 @@
   "scripts": {
     "build": "./build.sh",
     "diagram": "./render-diagram.sh",
+    "icons": "node render-icons.mjs",
     "test": "./container/test.sh",
     "deploy": "cf deploy",
     "test:unit": "node --test test/*.test.mjs",

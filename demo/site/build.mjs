@@ -293,6 +293,16 @@ export function gameSize(pkgDir) {
 }
 
 // The most the compiled game may be, compressed: 250 KB.
+// What only the game's page has in its head: the stage's styles, and what a phone needs to
+// put the game on its Home Screen (the name under the icon, the icon, and the colour of the
+// bars around the page).
+const GAME_HEAD = `
+  <link rel="stylesheet" href="/arcade.css">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/proof-or-bust-180.png">
+  <meta name="apple-mobile-web-app-title" content="Proof or Bust">
+  <meta name="theme-color" content="#0a0c1c">`;
+
 export const GAME_BUDGET = 256_000;
 
 export function checkBudget(bytes) {
@@ -374,7 +384,7 @@ function layout(page, title, body) {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escapeHtml(title)} · Rattle demo</title>
   <meta name="description" content="A guided demo of Rattle, a Rust-like language whose programs are proved correct, and AnTT, the proof checker behind it.">
-  <link rel="stylesheet" href="/style.css">${page.out === "game" ? '\n  <link rel="stylesheet" href="/arcade.css">' : ""}
+  <link rel="stylesheet" href="/style.css">${page.out === "game" ? GAME_HEAD : ""}
 </head>
 <body>
   <header>
@@ -412,7 +422,12 @@ function main() {
     path.join(out, "404.html"),
     layout(notFound, "Not found", `<h1>Not found</h1>\n<p>There is no page here. Try <a href="/">the start</a>.</p>`),
   );
-  for (const f of ["style.css", "arcade.css", "playground.js", "game-boot.js"]) fs.copyFileSync(path.join(here, f), path.join(out, f));
+  for (const f of ["style.css", "arcade.css", "playground.js", "game-boot.js", "manifest.webmanifest"]) fs.copyFileSync(path.join(here, f), path.join(out, f));
+  // The game's icons, for a phone's Home Screen. The SVG beside them is their source.
+  fs.mkdirSync(path.join(out, "icons"));
+  for (const f of fs.readdirSync(path.join(here, "icons")).filter((f) => f.endsWith(".png"))) {
+    fs.copyFileSync(path.join(here, "icons", f), path.join(out, "icons", f));
+  }
   // The compiled game, beside the pages. It must hold no answer either, and stay small.
   fs.mkdirSync(path.join(out, "arcade"));
   for (const f of gameFiles) {

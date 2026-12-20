@@ -17,7 +17,7 @@ web-sys = { version = "0.3", features = [
     "AbortController", "AbortSignal", "CanvasRenderingContext2d", "Clipboard", "Document", "DomRect", "Element", "Event",
     "EventTarget", "Headers", "HtmlCanvasElement", "HtmlElement", "HtmlInputElement", "HtmlTextAreaElement",
     "IntersectionObserver", "IntersectionObserverEntry", "MediaQueryList", "Navigator", "Node", "Performance", "RequestInit",
-    "ResizeObserver", "Response", "Storage", "SubmitEvent", "WebGl2RenderingContext", "WebGlProgram", "WebGlShader",
+    "ResizeObserver", "Response", "ScrollIntoViewOptions", "ScrollLogicalPosition", "Storage", "SubmitEvent", "WebGl2RenderingContext", "WebGlProgram", "WebGlShader",
     "WebGlUniformLocation", "Window", "console",
 ] }
 serde = { version = "1", features = ["derive"] }

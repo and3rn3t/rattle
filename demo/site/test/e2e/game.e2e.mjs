@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
-import { chromium } from "playwright";
+import { chromium, devices, webkit } from "playwright";
 
 const BASE = process.env.GAME_URL ?? "http://127.0.0.1:18082";
 const rounds = JSON.parse(readFileSync(new URL("../../../game/rounds.json", import.meta.url), "utf8"));
@@ -652,3 +652,231 @@ test("canvases are hidden from screen readers and from the pointer", () =>
     assert.equal(await page.$$eval("#game > *", (all) => all.length), 1, "the stage is still the game's only child");
     assert.ok(await tidy(page));
   }));
+
+// --- On an iPhone --------------------------------------------------------------------------
+
+// An iPhone's screen, touch and browser name. The engine here is still Chromium; the last
+// scenario runs in WebKit, Safari's engine, where it is installed.
+const iphone = devices["iPhone 14"];
+const tap = async (page, action) => {
+  await page.waitForTimeout(PAUSE);
+  await page.tap(`[data-action="${action}"]`);
+};
+const fill = async (page, round, numbers) => {
+  for (const [i, input] of round.inputs.entries()) await page.fill(`#guess-${input.name}`, String(numbers[i]));
+};
+/** Plays a round with the right bet, by taps. */
+async function tapRight(page, round) {
+  if (round.holds) await tap(page, "bet-true");
+  else {
+    await tap(page, "bet-break");
+    await fill(page, round, round.breaks[0]);
+    await tap(page, "check");
+  }
+  return outcome(page);
+}
+/** The game's visible controls that are smaller than a fingertip: 44 by 44 CSS px. */
+const smallControls = (page) =>
+  page.$$eval("#game button, #game input, #game summary", (all) =>
+    all
+      .filter((el) => el.getClientRects().length)
+      .map((el) => ({ el, box: el.getBoundingClientRect() }))
+      .filter(({ box }) => box.width < 43.99 || box.height < 43.99)
+      .map(({ el, box }) => `${el.dataset.action || el.id || el.tagName.toLowerCase()}: ${Math.round(box.width)} by ${Math.round(box.height)}`),
+  );
+const fits = async (page, where) => {
+  assert.deepEqual(await smallControls(page), [], `every control is at least 44 by 44 ${where}`);
+  assert.ok(await noSidewaysScroll(page), `nothing scrolls sideways ${where}`);
+  // The stage clips what sticks out of it, so content that is too wide does not scroll the
+  // page: it is cut off. That shows as the screen's content being wider than the screen.
+  const cutOff = await page.$eval("#game .screen", (el) => el.scrollWidth - el.clientWidth);
+  assert.ok(cutOff <= 0, `nothing is cut off at the stage's edge ${where} (${cutOff} px too wide)`);
+};
+/** Checks that the guess fields bring up the number keys and do not make Safari zoom in. */
+async function fieldsSuitAPhone(page, round) {
+  for (const input of round.inputs) {
+    const field = await page.$eval(`#guess-${input.name}`, (el) => ({
+      inputmode: el.getAttribute("inputmode"),
+      size: parseFloat(getComputedStyle(el).fontSize),
+    }));
+    assert.equal(field.inputmode, "numeric", `${input.name} asks for the number keys`);
+    assert.ok(field.size >= 16, `${input.name}'s text is ${field.size} px: under 16, Safari zooms in on it`);
+  }
+}
+
+test("on an iPhone, every control is big enough and a round can be tapped through", () =>
+  withGame(iphone, async (page) => {
+    const last = rounds[N - 1];
+    assert.equal(last.inputs.length, 3, "the last round has three fields");
+    await fits(page, "on the rules card");
+    await tap(page, "start");
+    const bets = await page.$$eval("#game .bets button", (all) => all.map((el) => el.getBoundingClientRect()).map((b) => ({ top: b.top, width: b.width })));
+    assert.equal(bets[0].top, bets[1].top, "the two bets share a row");
+    assert.ok(Math.abs(bets[0].width - bets[1].width) < 1, "and each has half of it");
+    await fits(page, "on a round");
+    assert.equal(await tapRight(page, rounds[0]), "proved");
+    await fits(page, "on a result");
+    await tap(page, "next");
+    await tap(page, "bet-break");
+    await fieldsSuitAPhone(page, rounds[1]);
+    await fits(page, "on a round's field");
+    await fill(page, rounds[1], rounds[1].breaks[0]);
+    await tap(page, "check");
+    assert.equal(await outcome(page), "broke-it");
+    await fits(page, "on a result with numbers");
+    await tap(page, "next");
+    for (const round of rounds.slice(2, -1)) {
+      await tapRight(page, round);
+      await tap(page, "next");
+    }
+    await tap(page, "bet-break");
+    await fieldsSuitAPhone(page, last);
+    await fits(page, "on the last round's three fields");
+    await tap(page, "start-over");
+    await fits(page, "on the restart question");
+    await tap(page, "restart-no");
+    await fill(page, last, last.breaks[0]);
+    await tap(page, "check");
+    await outcome(page);
+    await fits(page, "on the last result");
+    await tap(page, "next");
+    await page.waitForSelector("#game-total");
+    await fits(page, "on the end screen");
+    assert.deepEqual(page.errors, []);
+  }));
+
+test("the largest text on the narrowest iPhone still fits", () =>
+  withGame({ ...iphone, viewport: { width: 320, height: 568 } }, async (page) => {
+    // What the largest text size in Settings does to a page that follows it.
+    await page.evaluate(() => (document.documentElement.style.fontSize = "135%"));
+    const last = rounds[N - 1];
+    await fits(page, "on the rules card");
+    await tap(page, "start");
+    for (const round of rounds.slice(0, -1)) {
+      await tapRight(page, round);
+      await tap(page, "next");
+    }
+    await fits(page, "on a round");
+    await tap(page, "bet-break");
+    await fits(page, "on the three fields");
+    await fill(page, last, last.breaks[0]);
+    await tap(page, "check");
+    await outcome(page);
+    await fits(page, "on the result");
+  }));
+
+test("turning the phone mid-round keeps the round", () =>
+  withGame(iphone, async (page) => {
+    const r2 = rounds[1];
+    await toRoundTwo(page);
+    await tap(page, "bet-break");
+    await fill(page, r2, r2.breaks[0]);
+    await page.setViewportSize({ width: 844, height: 390 });
+    // The canvases follow the stage to its new size.
+    await page.waitForFunction(() => {
+      const [stage, canvas] = [document.querySelector("#game .stage"), document.querySelector("canvas.fx-over")];
+      const dots = Math.min(devicePixelRatio, 2);
+      return canvas.clientWidth === stage.clientWidth && Math.abs(canvas.width - stage.clientWidth * dots) <= 1;
+    });
+    const typed = await page.inputValue(`#guess-${r2.inputs[0].name}`);
+    assert.equal(typed, String(r2.breaks[0][0]), "the typed number is still there");
+    await fits(page, "on its side");
+    await tap(page, "check");
+    assert.equal(await outcome(page), "broke-it");
+    assert.deepEqual(page.errors, []);
+  }));
+
+test("the result can be shared", async () => {
+  const loseAll = async (page) => {
+    await act(page, "start");
+    for (const round of rounds) {
+      if (round.holds) {
+        await act(page, "bet-break");
+        await guess(page, round, round.safe[0]);
+      } else await act(page, "bet-true");
+      await outcome(page);
+      await act(page, "next");
+    }
+    await page.waitForSelector("#game-total");
+  };
+  const label = async (page) => (await text(page, '[data-action="copy"]')).trim();
+  // A phone's share sheet: closed by the player the first time, used the second, broken the third.
+  const sheet = () => {
+    navigator.share = (data) => {
+      window.shares = (window.shares ?? 0) + 1;
+      if (window.shares === 1) return Promise.reject(new DOMException("The player closed the sheet", "AbortError"));
+      if (window.shares === 3) return Promise.reject(new DOMException("Not allowed", "NotAllowedError"));
+      window.shared = data;
+      return Promise.resolve();
+    };
+  };
+  await withGame({ init: sheet }, async (page) => {
+    await loseAll(page);
+    assert.equal(await label(page), "Share result");
+    await act(page, "copy");
+    await page.waitForFunction(() => window.shares === 1);
+    await page.waitForTimeout(200);
+    assert.equal(await label(page), "Share result", "closing the sheet changes nothing");
+    assert.ok(!(await page.$("#game textarea.share")), "and is not a failure");
+    await act(page, "copy");
+    await page.waitForFunction(() => window.shared);
+    const shared = await page.evaluate(() => window.shared);
+    assert.deepEqual(Object.keys(shared), ["text"]);
+    assert.ok(shared.text.startsWith("Proof or Bust: 0 points"), shared.text);
+    await act(page, "copy");
+    // A share that fails falls back to copying: the button says so, or the text is shown to copy by hand.
+    await page.waitForFunction(() => document.querySelector("#game textarea.share") || document.querySelector('[data-action="copy"]')?.textContent.includes("Copied"));
+    assert.deepEqual(page.errors, []);
+  });
+  await withGame({ init: () => delete Navigator.prototype.share }, async (page) => {
+    await loseAll(page);
+    assert.equal(await label(page), "Copy result", "where there is no share sheet");
+  });
+});
+
+test("the game can be added to the Home Screen", () =>
+  withGame({}, async (page) => {
+    const manifest = await page.request.get(`${BASE}/manifest.webmanifest`);
+    assert.equal(manifest.status(), 200);
+    const app = await manifest.json();
+    assert.equal(app.name, "Proof or Bust");
+    assert.equal(app.start_url, "/game");
+    assert.equal(app.display, "standalone");
+    for (const icon of app.icons) {
+      const answer = await page.request.get(BASE + icon.src);
+      assert.equal(answer.status(), 200, icon.src);
+      assert.equal(answer.headers()["content-type"], "image/png", icon.src);
+    }
+    const icon = await page.request.get(`${BASE}/icons/proof-or-bust-180.png`);
+    assert.equal(icon.status(), 200);
+    assert.equal(icon.headers()["content-type"], "image/png");
+    const head = (selector, name) => page.$eval(`head ${selector}`, (el, n) => el.getAttribute(n), name);
+    assert.equal(await head('link[rel="manifest"]', "href"), "/manifest.webmanifest");
+    assert.equal(await head('link[rel="apple-touch-icon"]', "href"), "/icons/proof-or-bust-180.png");
+    assert.equal(await head('meta[name="apple-mobile-web-app-title"]', "content"), "Proof or Bust");
+    assert.equal(await head('meta[name="theme-color"]', "content"), "#0a0c1c");
+    const viewport = await head('meta[name="viewport"]', "content");
+    assert.ok(!/viewport-fit|user-scalable/.test(viewport), "the page can still be zoomed, and stays inside the safe area");
+  }));
+
+test("a short game plays in WebKit, Safari's engine", { skip: process.env.WEBKIT ? false : "set WEBKIT=1 where Playwright's WebKit is installed" }, async () => {
+  const safari = await webkit.launch();
+  try {
+    const page = await safari.newPage(iphone);
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+    await page.goto(`${BASE}/game`);
+    await started(page);
+    await tap(page, "start");
+    assert.equal(await tapRight(page, rounds[0]), "proved");
+    await tap(page, "next");
+    assert.equal(await tapRight(page, rounds[1]), "broke-it");
+    assert.equal(await score(page), 300);
+    assert.ok(["shader", "still"].includes(await stage(page, "data-grid")));
+    assert.ok(await noSidewaysScroll(page));
+    assert.deepEqual(errors, []);
+  } finally {
+    await safari.close();
+  }
+});

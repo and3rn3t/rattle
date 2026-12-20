@@ -27,6 +27,11 @@
   --edge: #6b73a8;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
+  /* Text on the stage is 17 px at the usual size, and every size inside the stage is in em,
+     so all of it follows this one. */
+  font-size: 1.0625rem;
+  -webkit-tap-highlight-color: transparent;
+
   position: relative;
   isolation: isolate;
   margin: 1.25rem 0;
@@ -39,6 +44,12 @@
     radial-gradient(120% 70% at 0% 0%, #2b1055 0%, transparent 62%),
     radial-gradient(120% 70% at 100% 100%, #06324a 0%, transparent 62%);
   box-shadow: 0 0 34px rgb(34 211 238 / 0.18), 0 0 70px rgb(168 85 247 / 0.12);
+}
+
+/* On an iPhone or iPad the stage's text is the system's "body" text, which follows the text
+   size the owner chose in Settings (Dynamic Type). */
+@supports (font: -apple-system-body) {
+  .game .stage { font: -apple-system-body; line-height: 1.6; }
 }
 
 /* The glowing border: a ring of gradient, cut out of a layer the size of the stage. */
@@ -64,7 +75,7 @@
 .game .stage[data-grid="still"] .fx-grid { display: none; }
 .game #fx-readout {
   position: absolute; z-index: 2; right: 0.9rem; bottom: 0.2rem; margin: 0; padding: 0.1rem 0.5rem; border-radius: 6px;
-  background: var(--code-bg); color: var(--code-fg); font: 0.75rem var(--mono); font-variant-numeric: tabular-nums; pointer-events: none;
+  background: var(--code-bg); color: var(--code-fg); font: 0.75em var(--mono); font-variant-numeric: tabular-nums; pointer-events: none;
 }
 .game #fx-readout[hidden] { display: none; }
 
@@ -85,11 +96,11 @@
 .game .stage code { color: var(--code-fg); }
 .game .dim { color: var(--dim); font-weight: 400; }
 .game .label {
-  display: block; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim);
+  display: block; font-size: 0.8em; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim);
 }
 
 .game h2 {
-  margin: 0; padding: 0; border: 0; font-size: 1.5rem; letter-spacing: 0.01em;
+  margin: 0; padding: 0; border: 0; font-size: 1.45em; letter-spacing: 0.01em;
   text-shadow: 0 0 18px rgb(34 211 238 / 0.55);
 }
 .game h2:focus, .game .outcome:focus { outline: none; }
@@ -109,7 +120,7 @@
 .game .bar[data-state="now"] { background: var(--cyan); box-shadow: 0 0 10px var(--cyan); }
 .game .status {
   display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1.25rem; margin: 0;
-  font-size: 0.95rem; font-weight: 600; font-variant-numeric: tabular-nums;
+  font-size: 0.92em; font-weight: 600; font-variant-numeric: tabular-nums;
 }
 .game .score { position: relative; display: inline-flex; align-items: baseline; gap: 0.5rem; }
 .game .gain { color: var(--green); font-weight: 700; }
@@ -120,6 +131,9 @@
 
 /* The round: its picture and title, its story, the rule and the claim. */
 .game .round-head { display: flex; align-items: center; gap: 0.8rem; margin: 0.2rem 0 0.6rem; }
+/* A title's long word may be broken where the largest text meets the narrowest phone, so
+   that it is never cut off at the stage's edge. */
+.game .round-head h2 { min-width: 0; overflow-wrap: anywhere; }
 .game .picture { flex: none; width: 3rem; height: 3rem; color: var(--cyan); filter: drop-shadow(0 0 8px rgb(34 211 238 / 0.8)); }
 .game .picture svg { display: block; width: 100%; height: 100%; }
 .game .stage pre.code {
@@ -128,12 +142,14 @@
 }
 .game .claim {
   position: relative; margin: 0.8rem 0; padding: 0.7rem 0.9rem; border: 1px solid rgb(255 255 255 / 0.16); border-radius: 10px;
-  background: var(--raised); font-size: 1.15rem; font-weight: 600;
+  background: var(--raised); font-size: 1.1em; font-weight: 600;
 }
 
-/* Buttons. Each is at least as tall as a fingertip. */
+/* Controls. Each is at least a fingertip: 44 by 44 px, with 8 px or more to its neighbour.
+   "manipulation" lets a tap act at once, with no wait for a second tap that would zoom. */
+.game :is(button, input, summary, a, textarea) { touch-action: manipulation; }
 .game button {
-  font-size: 1rem; font-weight: 600; min-height: 2.75rem; padding: 0.55rem 1rem; border-radius: 10px; cursor: pointer;
+  font-size: 1em; font-weight: 600; min-width: 2.75rem; min-height: 2.75rem; padding: 0.55rem 1rem; border-radius: 10px; cursor: pointer;
   border: 1px solid var(--edge); background: var(--raised); color: var(--text);
 }
 .game button.primary {
@@ -141,7 +157,7 @@
   box-shadow: 0 0 22px rgb(34 211 238 / 0.35);
 }
 .game .bets button {
-  flex: 1 1 12rem; font-size: 1.1rem; padding: 0.9rem 1rem;
+  font-size: 1.05em; padding: 0.9rem 0.6rem;
   border: 1px solid var(--cyan); background: #0c2a3a; color: var(--code-fg);
   box-shadow: 0 0 18px rgb(34 211 238 / 0.25), inset 0 0 12px rgb(34 211 238 / 0.15);
 }
@@ -157,7 +173,9 @@
 @media (hover: hover) {
   .game button:hover:not(:disabled) { filter: brightness(1.2); }
 }
-.game .bets, .game .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.game .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+/* The two bets share a row at every width, half each: on a phone they sit under two thumbs. */
+.game .bets { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
 .game .restart { margin: 1.5rem 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; color: var(--dim); }
 
 /* The guess. */
@@ -165,11 +183,11 @@
 .game .field { display: flex; flex-direction: column; gap: 0.25rem; flex: 1 1 9rem; max-width: 16rem; }
 .game .field label { font-weight: 600; }
 .game .field input {
-  font: inherit; font-variant-numeric: tabular-nums; padding: 0.5rem 0.6rem; width: 100%; box-sizing: border-box;
+  font: inherit; font-size: max(1em, 16px); font-variant-numeric: tabular-nums; min-height: 2.75rem; padding: 0.5rem 0.6rem; width: 100%; box-sizing: border-box;
   border: 1px solid var(--edge); border-radius: 8px; background: var(--code-bg); color: var(--text);
 }
 .game .field input[aria-invalid="true"] { border-color: var(--pink); border-width: 2px; }
-.game .field-error { color: #ff8fb4; font-size: 0.9rem; }
+.game .field-error { color: #ff8fb4; font-size: 0.9em; }
 
 /* A result. */
 .game .outcome { margin: 0.8rem 0; padding: 0.6rem 0.9rem; border-left: 4px solid var(--edge); border-radius: 0 10px 10px 0; background: var(--raised); }
@@ -183,7 +201,7 @@
    the page's text. Each tone has its own border as well as its own colour. */
 .game .stamp {
   width: fit-content; margin: 1.1rem 0 0.9rem 0.4rem; padding: 0.3rem 0.8rem; border: 3px solid currentColor; border-radius: 8px;
-  font: 900 1.6rem/1.1 var(--mono); letter-spacing: 0.08em; transform: rotate(-6deg); transform-origin: 20% 50%;
+  font: 900 1.5em/1.1 var(--mono); letter-spacing: 0.08em; transform: rotate(-6deg); transform-origin: 20% 50%;
   color: var(--yellow); text-shadow: 0 0 14px currentColor; box-shadow: 0 0 16px rgb(250 204 21 / 0.3), inset 0 0 10px rgb(250 204 21 / 0.2);
 }
 .game .stamp::before { content: attr(data-stamp); }
@@ -211,10 +229,11 @@
 }
 .game .strip li::before {
   content: counter(step); grid-row: 1 / span 3; display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%;
-  background: var(--cyan); color: #06202a; font: 700 0.85rem var(--mono);
+  background: var(--cyan); color: #06202a; font: 700 0.8em var(--mono);
 }
 .game .strip li > * { grid-column: 2; }
-.game .strip .label { font-size: 0.72rem; }
+.game .strip .label { font-size: 0.7em; }
+.game .claim .label { font-size: 0.72em; }
 .game .strip .said:empty::before { content: "…"; color: var(--dim); }
 .game .strip li.dim::before, .game .strip li:has(.said:empty)::before { background: #2a2f4a; color: var(--dim); }
 
@@ -256,11 +275,11 @@
 }
 .game .numberline .dot::after {
   position: absolute; top: 1.15rem; left: 50%; transform: translateX(-50%); white-space: nowrap;
-  font: 600 0.7rem var(--mono); color: var(--dim);
+  font: 600 0.68em var(--mono); color: var(--dim);
 }
 .game .numberline .yours::after { content: "yours"; }
 .game .numberline .theirs::after { content: "AnTT's"; }
-.game summary { cursor: pointer; color: var(--cyan); padding: 0.4rem 0; }
+.game summary { cursor: pointer; color: var(--cyan); min-height: 2.75rem; padding: 0.6rem 0; box-sizing: border-box; }
 
 /* The rules card's picture of 3 − 5. */
 .game .hops { max-width: 22rem; margin: 0.2rem 0 0.8rem 1.2rem; color: var(--dim); }
@@ -282,9 +301,10 @@
 .game .badge .shield { fill: var(--raised); stroke: var(--violet); stroke-width: 3; stroke-linejoin: round; }
 .game .badge .star { fill: #2a2f4a; }
 .game .badge .star.lit { fill: var(--yellow); }
-.game .total { font-size: 2.2rem; font-weight: 700; margin: 0.5rem 0 0; font-variant-numeric: tabular-nums; text-shadow: 0 0 18px rgb(34 211 238 / 0.5); }
-.game .rank { font-size: 1.3rem; font-weight: 600; color: var(--yellow); margin: 0 0 0.75rem; }
-.game .squares { font-size: 1.5rem; margin: 0.5rem 0; overflow-wrap: anywhere; }
+.game .total { font-size: 2.1em; font-weight: 700; margin: 0.5rem 0 0; font-variant-numeric: tabular-nums; text-shadow: 0 0 18px rgb(34 211 238 / 0.5); }
+.game .rank { font-size: 1.25em; font-weight: 600; color: var(--yellow); margin: 0 0 0.75rem; }
+/* Small enough that a game's ten squares share one row on a phone. */
+.game .squares { font-size: 1.2em; margin: 0.5rem 0; overflow-wrap: anywhere; }
 .game .squares span { display: inline-block; margin: 0 0.05em; }
 .game textarea.share { font: inherit; width: 100%; box-sizing: border-box; background: var(--code-bg); color: var(--text); border: 1px solid var(--edge); border-radius: 8px; }
 

@@ -97,12 +97,15 @@ jobs:
         run: npm run test:unit
 
       # The version of Playwright in package-lock.json decides which Chromium this installs.
-      - name: Install a browser for the game's test
+      # Chromium plays every scenario; WebKit, Safari's engine, plays a short game as an iPhone.
+      - name: Install browsers for the game's test
         working-directory: demo/site
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium webkit
 
       - name: Play the game in a browser
         run: demo/site/test/e2e/run.sh
+        env:
+          WEBKIT: "1"
 
       - name: Build the Worker
         working-directory: demo/site

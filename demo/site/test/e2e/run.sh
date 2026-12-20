@@ -6,6 +6,8 @@
 #
 # Needs Docker, the pages and the context from build.sh, and Playwright's Chromium
 # (`npx playwright install chromium`). To use another Chromium, set CHROMIUM to its path.
+# With WEBKIT=1 it also plays a short game in WebKit, Safari's engine
+# (`npx playwright install --with-deps webkit`); without it, that scenario is skipped.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 site=$(cd "$here/../.." && pwd)

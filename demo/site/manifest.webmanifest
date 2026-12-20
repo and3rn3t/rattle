@@ -1,0 +1,14 @@
+{
+  "name": "Proof or Bust",
+  "short_name": "Proof or Bust",
+  "description": "A betting game about game rules, refereed by a real proof checker.",
+  "start_url": "/game",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0a0c1c",
+  "theme_color": "#0a0c1c",
+  "icons": [
+    { "src": "/icons/proof-or-bust-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/icons/proof-or-bust-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
