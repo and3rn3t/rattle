@@ -34,15 +34,21 @@ pub fn End() -> impl IntoView {
         js_sys::Reflect::get(&window().navigator(), &"share".into()).ok().and_then(|share| share.dyn_into::<js_sys::Function>().ok()),
     );
     let copy = move || {
+        // A share can fail after the player has left this screen (a sheet that was slow to
+        // say no). Then there is no result to copy any more, and nothing to say it on.
+        let Some(words) = text.try_get_value() else { return };
         spawn_local(async move {
             let clipboard = js_sys::Reflect::get(&window().navigator(), &"clipboard".into())
                 .ok()
                 .filter(|c| !c.is_undefined() && !c.is_null());
             let copied = match clipboard {
-                Some(c) => JsFuture::from(c.unchecked_into::<web_sys::Clipboard>().write_text(&text.get_value())).await.is_ok(),
+                Some(c) => JsFuture::from(c.unchecked_into::<web_sys::Clipboard>().write_text(&words)).await.is_ok(),
                 None => false,
             };
-            shared.set(if copied { Shared::Copied } else { Shared::ByHand });
+            // The screen may have gone while the clipboard answered.
+            if shared.try_set(if copied { Shared::Copied } else { Shared::ByHand }).is_some() {
+                return;
+            }
             if !copied {
                 // Select the text once it is drawn.
                 set_timeout(

@@ -12,6 +12,8 @@
 //! - A visitor who asks for reduced motion gets the grid drawn once, and nothing else.
 //! - Without WebGL 2, or when the browser takes the graphics context away, the stage keeps
 //!   its still background. Particles need only a 2D canvas, and carry on.
+//! - The canvases are as large as the stage, and a tall stage's are less sharp
+//!   (`perf::canvas_scale`), so that the work of a drawing has a limit.
 //!
 //! The layer is decoration: nothing in the game waits for it, and it takes no clicks.
 
@@ -25,15 +27,13 @@ use std::rc::Rc;
 use wasm_bindgen::prelude::*;
 use web_sys::{CanvasRenderingContext2d, Element, HtmlCanvasElement, HtmlElement, IntersectionObserver, IntersectionObserverEntry, MediaQueryList, ResizeObserver};
 
-use crate::perf::{FrameWatch, IDLE_FRAME_MS};
+use crate::perf::{FrameWatch, IDLE_FRAME_MS, canvas_scale};
 use crate::story::Tone;
 use grid::Grid;
 use sim::{Burst, Sim};
 
 /// How long the grid's pulse lasts.
 const PULSE_MS: f64 = 500.0;
-/// Canvases have at most this many dots per CSS pixel: more costs time and shows nothing.
-const MAX_SCALE: f64 = 2.0;
 /// How far the floor slides towards the player, in squares per second.
 const DRIFT: f64 = 0.3;
 /// The pulse's colours: the palette's green and pink.
@@ -347,7 +347,7 @@ impl Layer {
     fn fit(&self) {
         let mut now = self.now.borrow_mut();
         let (width, height) = (f64::from(self.stage.client_width()), f64::from(self.stage.client_height()));
-        let scale = window().device_pixel_ratio().clamp(1.0, MAX_SCALE);
+        let scale = canvas_scale(width, height, window().device_pixel_ratio());
         if (width, height, scale) == (now.width, now.height, now.scale) || width == 0.0 || height == 0.0 {
             return;
         }
@@ -362,12 +362,13 @@ impl Layer {
             let _ = pen.set_transform(scale, 0.0, 0.0, scale, 0.0, 0.0);
         }
         now.painted = false;
-        now.stale = true;
-        // Where the loop is not running (reduced motion), this is the grid's one drawing.
-        if !now.running {
-            self.draw_grid(&now, 0.0, GREEN, 0.0);
-            now.stale = false;
-        }
+        // Setting its size emptied the grid's canvas. The grid is drawn again at once, so that
+        // the frame the browser paints next has it; the loop's next frame draws it as it should
+        // be then (with a pulse, if one is on). Where the loop is not running (reduced motion),
+        // this is the grid's one drawing.
+        let time = if now.running { now.last.unwrap_or(0.0) } else { 0.0 };
+        self.draw_grid(&now, time, GREEN, 0.0);
+        now.stale = now.running;
     }
 
     /// Listens for what starts, stops or resizes the layer. The listeners live as long as the

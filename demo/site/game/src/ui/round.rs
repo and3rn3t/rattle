@@ -42,16 +42,15 @@ pub fn RoundScreen() -> impl IntoView {
     let told = Memo::new(move |_| store.game.with(|g| g.round.result.as_ref().map(|r| story(r.outcome))));
     let mark = Memo::new(move |_| told.get().and_then(|t| t.mark));
     // The round whose texts are showing. It follows the game's round through a view
-    // transition, so it can be a frame behind; nothing can be pressed in that frame, because
-    // the quiet time after a change of round has started.
+    // transition, so it can be a frame behind, or more in a slow browser; nothing can be
+    // pressed in that time, because the quiet time after a change of round has started. The
+    // texts change in place: the title keeps the focus it was given when the round changed,
+    // and the quiet time is not started again, so a press after it counts.
     let showing = RwSignal::new(index.get_untracked());
     Effect::new(move |_| {
         let now = index.get();
         if now != showing.get_untracked() {
-            store.morph(move || {
-                showing.set(now);
-                store.show("#game-title"); // the title that was focused has just been replaced
-            });
+            store.morph(move || showing.set(now));
         }
     });
     view! {
@@ -162,7 +161,9 @@ fn Strip(bet: Bet, #[prop(optional)] told: Option<Story>) -> impl IntoView {
     // A miss has no stamp: the round goes on, and so does the verdict.
     let not_yet = told.is_some_and(|t| t.stamp.is_none());
     view! {
-        <ol class="strip">
+        // Safari takes "list" away from a list whose numbers the page draws itself; the role
+        // puts it back.
+        <ol class="strip" role="list">
             <li id="strip-bet">
                 <span class="label">"Your bet"</span>
                 <span class="said">{said}</span>

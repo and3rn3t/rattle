@@ -361,6 +361,55 @@ test("a game that cannot be downloaded says so", async () => {
   }
 });
 
+test("a game that breaks down in the middle of play says so", async () => {
+  // What a browser does when compiled code stops: an error of this kind, which nothing catches,
+  // from a press or a timer (an "error") or from something the game was waiting for (a
+  // "rejection").
+  for (const how of ["error", "rejection"])
+    await withGame({}, async (page) => {
+      await act(page, "start");
+      // A mistake in some other script is not the game breaking down.
+      await page.evaluate(() => setTimeout(() => { throw new Error("some other script"); }));
+      await page.waitForTimeout(150);
+      assert.ok(await page.$('[data-action="bet-true"]') && !(await page.$("#game-failed")), "another script's mistake leaves the game alone");
+      await page.evaluate((how) => {
+        const stopped = new WebAssembly.RuntimeError("unreachable");
+        if (how === "error") setTimeout(() => { throw stopped; });
+        else Promise.reject(stopped);
+      }, how);
+      await page.waitForSelector("#game-failed", { timeout: 5000 });
+      assert.ok((await text(page, "#game-failed")).includes("stopped working"), `after an ${how}`);
+      assert.ok(await page.$('#game-failed a[href="/game"]'), "a link that loads the game again");
+      assert.ok(!(await page.$('[data-action="bet-true"]')), "and the dead game's buttons are gone");
+    });
+});
+
+test("a browser that is slow to change the round does not swallow the next press", () =>
+  withGame(
+    {
+      init: () => {
+        // The round's texts change through a view transition. This browser starts it 300 ms late.
+        document.startViewTransition = (change) => {
+          const done = new Promise((r) => setTimeout(r, 300)).then(change);
+          return { ready: done, finished: done, updateCallbackDone: done, skipTransition() {} };
+        };
+      },
+    },
+    async (page) => {
+      await toRoundTwo(page);
+      // The bets were on the page, and the wait after a change of round began, at the press of
+      // "Next round". A press after that wait counts, however late the texts changed.
+      await act(page, "bet-true");
+      await page.waitForSelector("#game-outcome", { timeout: 15000 });
+      assert.equal(await outcome(page), "busted");
+      // The title keeps the keyboard's focus through the late change of its words.
+      await act(page, "next");
+      await page.waitForFunction((title) => document.querySelector("#game-title")?.textContent === title, rounds[2].title);
+      assert.equal(await focused(page), "game-title", "the new round's title has the focus");
+      assert.deepEqual(page.errors, []);
+    },
+  ));
+
 // --- The arcade stage ----------------------------------------------------------------------
 
 const bars = (page) => page.$$eval("#game .track .bar", (all) => all.map((bar) => bar.dataset.state));
@@ -432,6 +481,19 @@ test("the stage is dark and readable", async () => {
       const stage = await page.$eval("#game .stage", (el) => getComputedStyle(el).backgroundColor);
       assert.equal(stage, "rgb(10, 12, 28)", `the stage in ${colorScheme} mode`);
       assert.ok(await page.$("#game .hops svg"), "the rules card draws 3 − 5");
+      // The main button's words against each end of its gradient: 4.5 to 1 at least.
+      const contrast = await page.$eval('[data-action="start"]', (el) => {
+        const rgb = (colour) => colour.match(/[\d.]+/g).slice(0, 3).map(Number);
+        const light = (colour) => {
+          const [r, g, b] = rgb(colour).map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const style = getComputedStyle(el);
+        const words = light(style.color);
+        return style.backgroundImage.match(/rgba?\([^)]+\)/g).map((stop) => (Math.max(light(stop), words) + 0.05) / (Math.min(light(stop), words) + 0.05));
+      });
+      assert.equal(contrast.length, 2, "the main button has a gradient of two colours");
+      for (const ratio of contrast) assert.ok(ratio >= 4.5, `the main button's words are ${ratio.toFixed(2)} to 1 against an end of its gradient`);
       assert.equal(await page.getAttribute("#game .hops", "aria-hidden"), "true");
       await page.keyboard.press("Tab");
       for (let i = 0; i < 40 && (await focused(page)) !== "start"; i++) await page.keyboard.press("Tab");
@@ -503,6 +565,7 @@ async function tellsItsStory(page, key) {
   assert.ok(line.includes(story.title) && line.includes(story.points), `${key}: the result line has its title and points`);
   assert.ok(!line.includes(story.did), `${key}: and does not say what the strip says`);
   assert.equal(await page.$$eval("#game ol.strip > li", (all) => all.length), 3, `${key}: three steps`);
+  assert.equal(await page.getAttribute("#game ol.strip", "role"), "list", `${key}: a list, also where its numbers are drawn by the page`);
   assert.ok(await tidy(page));
 }
 
@@ -696,6 +759,87 @@ test("effects run, and stop for reduced motion", async () => {
   });
 });
 
+test("nothing is drawn while the stage is out of view or the page is hidden", () =>
+  withGame(
+    {
+      viewport: { width: 1100, height: 500 },
+      init: () => {
+        window.draws = 0; // how many times the shader has drawn the grid
+        const draw = WebGL2RenderingContext.prototype.drawArrays;
+        WebGL2RenderingContext.prototype.drawArrays = function (...args) {
+          window.draws += 1;
+          return draw.apply(this, args);
+        };
+      },
+    },
+    async (page) => {
+      const drawn = async () => {
+        const before = await page.evaluate(() => window.draws);
+        await page.waitForTimeout(1000);
+        return (await page.evaluate(() => window.draws)) - before;
+      };
+      const settle = () => page.waitForTimeout(400);
+      assert.equal(await stage(page, "data-grid"), "shader");
+      const idle = await drawn();
+      assert.ok(idle >= 3 && idle <= 36, `between verdicts the grid is drawn about 30 times a second, not ${idle}`);
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      await page.waitForFunction(() => document.querySelector("#game .stage").getBoundingClientRect().bottom < 0);
+      await settle();
+      assert.equal(await drawn(), 0, "nothing is drawn while the stage is scrolled out of view");
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await settle();
+      assert.ok((await drawn()) >= 3, "and the grid drifts again when it is back");
+      // A hidden tab, as the page is told of it.
+      await page.evaluate(() => {
+        Object.defineProperty(document, "hidden", { get: () => true, configurable: true });
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      await settle();
+      assert.equal(await drawn(), 0, "nothing is drawn while the page is hidden");
+      await page.evaluate(() => {
+        delete document.hidden;
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      await settle();
+      assert.ok((await drawn()) >= 3, "and the grid drifts again when the page is shown");
+    },
+  ));
+
+test("a stage that changes size is not shown with an empty grid", () =>
+  withGame(
+    {
+      init: () => {
+        // The grid's canvas is emptied when its size is set, and filled when the shader draws.
+        window.empty = false;
+        window.shownEmpty = 0;
+        const height = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, "height");
+        Object.defineProperty(HTMLCanvasElement.prototype, "height", {
+          ...height,
+          set(value) {
+            if (this.classList.contains("fx-grid")) window.empty = true;
+            height.set.call(this, value);
+          },
+        });
+        const draw = WebGL2RenderingContext.prototype.drawArrays;
+        WebGL2RenderingContext.prototype.drawArrays = function (...args) {
+          window.empty = false;
+          return draw.apply(this, args);
+        };
+      },
+    },
+    async (page) => {
+      assert.equal(await stage(page, "data-grid"), "shader");
+      // A watcher made after the game's own is told of a new size after it, in the same frame:
+      // the last thing that happens before the browser paints that frame.
+      await page.evaluate(() => new ResizeObserver(() => window.empty && (window.shownEmpty += 1)).observe(document.querySelector("#game .stage")));
+      await act(page, "start"); // a round is a different height from the rules card
+      await act(page, "bet-true"); // and a result is taller
+      await outcome(page);
+      await page.waitForTimeout(300);
+      assert.equal(await page.evaluate(() => window.shownEmpty), 0, "no frame was painted with the grid's canvas empty");
+    },
+  ));
+
 test("without WebGL the game plays", () =>
   withGame(
     {
@@ -805,6 +949,12 @@ test("on an iPhone, every control is big enough and a round can be tapped throug
   withGame(iphone, async (page) => {
     const last = rounds[N - 1];
     assert.equal(last.inputs.length, 3, "the last round has three fields");
+    // Safari on an iPhone shows a button as pressed only where the page listens for touches.
+    const cdp = await page.context().newCDPSession(page);
+    const { result } = await cdp.send("Runtime.evaluate", { expression: 'document.querySelector("#game")' });
+    const { listeners } = await cdp.send("DOMDebugger.getEventListeners", { objectId: result.objectId });
+    await cdp.detach();
+    assert.ok(listeners.some((l) => l.type === "touchstart" && l.passive), "the game listens for touches, without holding up scrolling");
     await fits(page, "on the rules card");
     await tap(page, "start");
     const bets = await page.$$eval("#game .bets button", (all) => all.map((el) => el.getBoundingClientRect()).map((b) => ({ top: b.top, width: b.width })));
@@ -872,7 +1022,8 @@ test("turning the phone mid-round keeps the round", () =>
     // The canvases follow the stage to its new size.
     await page.waitForFunction(() => {
       const [stage, canvas] = [document.querySelector("#game .stage"), document.querySelector("canvas.fx-over")];
-      const dots = Math.min(devicePixelRatio, 2);
+      // As game/src/perf.rs has it: 2 dots to the pixel at most, fewer on a very tall stage.
+      const dots = Math.max(1, Math.min(devicePixelRatio, 2, Math.sqrt(2_000_000 / (stage.clientWidth * stage.clientHeight))));
       return canvas.clientWidth === stage.clientWidth && Math.abs(canvas.width - stage.clientWidth * dots) <= 1;
     });
     const typed = await page.inputValue(`#guess-${r2.inputs[0].name}`);
@@ -928,6 +1079,22 @@ test("the result can be shared", async () => {
   await withGame({ init: () => delete Navigator.prototype.share }, async (page) => {
     await loseAll(page);
     assert.equal(await label(page), "Copy result", "where there is no share sheet");
+  });
+  // A share sheet that fails only after the player has started a new game: the game goes on.
+  const slow = () => {
+    navigator.share = () => new Promise((_, reject) => (window.failShare = reject));
+  };
+  await withGame({ init: slow }, async (page) => {
+    await loseAll(page);
+    await act(page, "copy");
+    await page.waitForFunction(() => window.failShare);
+    await act(page, "again");
+    await page.waitForSelector('[data-action="bet-true"]');
+    await page.evaluate(() => window.failShare(new DOMException("Not allowed", "NotAllowedError")));
+    await page.waitForTimeout(300);
+    assert.deepEqual(page.errors, [], "nothing breaks");
+    await act(page, "bet-true");
+    assert.equal(await outcome(page), "proved", "and the new game can be played");
   });
 });
 

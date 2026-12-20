@@ -75,3 +75,12 @@ test("the boot script parses in a browser without top-level await", () => {
   assert.doesNotThrow(() => new Function(boot));
   assert.match(boot, /game-failed/);
 });
+
+test("an answer with letters outside ASCII is found in a compiled file", () => {
+  // A compiled file is bytes, and holds its texts as UTF-8.
+  const round = [{ id: "r99_cafe", why: "A café’s bill can’t go below zero — AnTT proved it." }];
+  const compiled = Buffer.concat([Buffer.from([0, 97, 115, 109, 1, 0, 0, 0, 255, 254]), Buffer.from(round[0].why, "utf8"), Buffer.from([0, 200])]);
+  assert.throws(() => checkNoSpoilers(compiled, "arcade_bg.wasm", round), /arcade_bg\.wasm.*r99_cafe/);
+  checkNoSpoilers(Buffer.from([0, 97, 115, 109, 200, 201]), "arcade_bg.wasm", round);
+  assert.throws(() => checkNoSpoilers(Buffer.from("…claim : x"), "arcade_bg.wasm", round), /answers/);
+});
