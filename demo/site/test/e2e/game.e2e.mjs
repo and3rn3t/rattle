@@ -996,6 +996,9 @@ test("the page explains itself under the game", () =>
 
     assert.ok(await page.$eval("#fx-readout", (el) => el.hidden), "the readout is hidden at first");
     await page.check("#fx-readout-switch");
+    // Frames are counted only while the stage can be seen, and the switch is under the stage:
+    // on a short screen the stage has scrolled away by now. A person looks back up at it.
+    await page.locator("#fx-readout").scrollIntoViewIfNeeded();
     await page.waitForFunction(() => {
       const readout = document.querySelector("#fx-readout");
       return !readout.hidden && /^\d+ fps · \d+ particles$/.test(readout.textContent) && !readout.textContent.startsWith("0 fps");
