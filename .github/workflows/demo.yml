@@ -1,10 +1,10 @@
 # Checks that the demo kit still works: demo/setup.sh builds AnTT, part 1 of demo/tour.sh
-# accepts demo/ledger and refuses demo/ledger-broken, and the AnTT exercises' self-test
-# passes. Part 2 of the tour needs the rattle compiler, which takes hours to build, so it
+# accepts demo/ledger and refuses demo/ledger-broken, the AnTT exercises' self-test passes,
+# and AnTT agrees with every answer the game's rounds claim. Part 2 of the tour needs the rattle compiler, which takes hours to build, so it
 # is skipped here.
 #
 # It also builds the demo website (demo/site) from the tour's real output, with the
-# playground's Worker and its checker container, and tests the checker. On a push to main, it
+# Worker and the checker container behind the playground and the game, and tests them. On a push to main, it
 # deploys the site to Cloudflare if the repository has a CLOUDFLARE_API_TOKEN secret, and skips
 # that step otherwise. demo/site/README.md says how to make the token.
 name: Demo
@@ -58,6 +58,11 @@ jobs:
         env:
           TERM: dumb
 
+      - name: Game rounds
+        run: |
+          demo/game/check.sh
+          cd demo/game && python3 -m unittest
+
       - uses: actions/setup-node@v4
         with:
           node-version: lts/*
@@ -67,8 +72,12 @@ jobs:
       - name: Build the website's pages and the checker's build context
         run: demo/site/build.sh
 
-      - name: Test the playground's checker
+      - name: Test the checker
         run: demo/site/container/test.sh
+
+      - name: Game unit tests
+        working-directory: demo/site
+        run: npm run test:unit
 
       - name: Build the Worker
         working-directory: demo/site

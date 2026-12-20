@@ -10,6 +10,11 @@ This site is a tour of the [demo kit](https://github.com/and3rn3t/rattle/tree/ma
 
 <div class="cards">
 
+<a class="card" href="/game">
+<strong>Play Proof or Bust</strong>
+A ten-round puzzle game. Bet whether a claim about a game rule is always true, or find the numbers that break it. A real proof checker is the referee.
+</a>
+
 <a class="card" href="/tour">
 <strong>Watch it run</strong>
 AnTT proves that a bank's payments never create or destroy money, then refuses a version with a bug in it and prints the values that break it.
