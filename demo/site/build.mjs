@@ -12,6 +12,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { Marked } from "marked";
 import { gfmHeadingId } from "marked-gfm-heading-id";
@@ -24,6 +25,10 @@ function die(msg) {
   console.error(`build.mjs: ${msg}`);
   process.exit(1);
 }
+
+// A check that stops the build. The checks throw this, so that they can be tested, and the
+// build turns it into `die`.
+class Stop extends Error {}
 
 function git(...args) {
   return execFileSync("git", ["-C", root, ...args], { encoding: "utf8" }).trim();
@@ -249,23 +254,71 @@ function playground() {
 
 const gameRounds = () => JSON.parse(fs.readFileSync(path.join(root, "demo/game/rounds.json"), "utf8"));
 
-// The game's container, and what game.js shows of each round before the referee answers. The
-// answers, the explanations and the AnTT files stay on the server (/api/play sends them).
+// Where game/build.sh leaves the compiled game, and the files of it that the page loads.
+const gamePkg = path.join(here, "game/pkg");
+const gameFiles = ["arcade_bg.wasm", "arcade.js"];
+
+// The game's container, and what the game (game/, loaded by game-boot.js) shows of each round
+// before the referee answers. The answers, the explanations and the AnTT files stay on the
+// server (/api/play sends them).
 function game() {
-  const shown = gameRounds().map(({ id, title, story, code, claim, inputs }) => ({ id, title, story, code, claim, inputs }));
+  const shown = gameRounds().map(({ id, picture, title, story, code, claim, inputs }) => ({ id, picture, title, story, code, claim, inputs }));
   const json = JSON.stringify(shown).replace(/</g, "\\u003c");
-  return oneLine(`<div class="game" id="game"></div>
-<noscript><p>The game needs JavaScript.</p></noscript>
+  return oneLine(`<div class="game" id="game"><div class="stage"><p class="loading">Loading the game…</p><noscript><p>The game needs JavaScript.</p></noscript></div></div>
 <script type="application/json" id="game-data">${json}</script>
-<script type="module" src="/game.js"></script>`);
+<script type="module" src="/game-boot.js"></script>
+${builtPanel(gameSize(gamePkg))}`);
 }
 
-// Stops the build if the game's page gives an answer away.
-function checkNoSpoilers(html) {
+// A panel under the game that says how it is built, for a reader who wants to know. It is the
+// page's own markup, so it is there even where the game could not start. `bytes` is what the
+// compiled game weighs, compressed. The game listens to the switch (game/src/lib.rs).
+export function builtPanel(bytes) {
+  const repo = "https://github.com/and3rn3t/rattle/tree/main/demo";
+  return oneLine(`<details class="built" id="game-built"><summary>How this game is built</summary>
+<p>This game is written in Rust with Leptos and compiled to WebAssembly: about ${Math.round(bytes / 1024)} KB to download. The grid behind it is a shader running on your graphics card. The sparks are a small physics simulation, also in Rust. The referee is AnTT, a real proof checker, running on the server; nothing about a round's answer is in this page.</p>
+<p>You can read <a href="${repo}/site/game">the game's source</a> and <a href="${repo}/game">the ten rounds</a> the referee checks.</p>
+<p><label class="switch"><input type="checkbox" role="switch" id="fx-readout-switch"> Show frames per second and live particles</label></p>
+</details>`);
+}
+
+// Stops the build if `text`, the game's page or a file of the compiled game, gives an answer
+// away. `where` names it in the message.
+export function checkNoSpoilers(text, where) {
   for (const r of gameRounds()) {
-    if (html.includes(r.why) || html.includes(escapeHtml(r.why))) die(`game.html contains the explanation of ${r.id}`);
+    if (text.includes(r.why) || text.includes(escapeHtml(r.why))) throw new Stop(`${where} contains the explanation of ${r.id}`);
   }
-  if (html.includes("claim :") || html.includes('"holds"') || html.includes('"breaks"')) die("game.html contains a round's answers");
+  if (text.includes("claim :") || text.includes('"holds"') || text.includes('"breaks"')) throw new Stop(`${where} contains a round's answers`);
+}
+
+// Stops the build if a round names no picture, or one that is not a drawing in `artDir`.
+export function checkPictures(rounds, artDir) {
+  for (const r of rounds) {
+    if (!/^[a-z-]+$/.test(r.picture ?? "") || !fs.existsSync(path.join(artDir, `${r.picture}.svg`)))
+      throw new Stop(`${r.id} names a picture that is not in ${path.relative(root, artDir)}: ${r.picture}`);
+  }
+}
+
+// What a visitor downloads to play: the compiled game's files in `pkgDir`, compressed, in bytes.
+export function gameSize(pkgDir) {
+  return gameFiles.reduce((sum, f) => sum + gzipSync(fs.readFileSync(path.join(pkgDir, f))).length, 0);
+}
+
+// What only the game's page has in its head: the stage's styles, and what a phone needs to
+// put the game on its Home Screen (the name under the icon, the icon, and the colour of the
+// bars around the page).
+const GAME_HEAD = `
+  <link rel="stylesheet" href="/arcade.css">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/proof-or-bust-180.png">
+  <meta name="apple-mobile-web-app-title" content="Proof or Bust">
+  <meta name="theme-color" content="#0a0c1c">`;
+
+// The most the compiled game may be, compressed: 250 KB.
+export const GAME_BUDGET = 256_000;
+
+export function checkBudget(bytes) {
+  if (bytes > GAME_BUDGET) throw new Stop(`the game is ${bytes} bytes compressed, over its budget of ${GAME_BUDGET}`);
 }
 
 // --- Pages ---------------------------------------------------------------------------------
@@ -343,7 +396,7 @@ function layout(page, title, body) {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escapeHtml(title)} · Rattle demo</title>
   <meta name="description" content="A guided demo of Rattle, a Rust-like language whose programs are proved correct, and AnTT, the proof checker behind it.">
-  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/style.css">${page.out === "game" ? GAME_HEAD : ""}
 </head>
 <body>
   <header>
@@ -365,13 +418,15 @@ ${body}
 }
 
 function main() {
+  checkPictures(gameRounds(), path.join(here, "game/art"));
+  for (const f of gameFiles) if (!fs.existsSync(path.join(gamePkg, f))) die("the game is not compiled: run demo/site/game/build.sh");
   const tour = tourParts();
   fs.rmSync(out, { recursive: true, force: true });
   fs.mkdirSync(out);
   for (const page of pages) {
     const { title, body } = render(page, tour);
     const html = layout(page, title, body);
-    if (page.out === "game") checkNoSpoilers(html);
+    if (page.out === "game") checkNoSpoilers(html, "game.html");
     fs.writeFileSync(path.join(out, `${page.out}.html`), html);
   }
   const notFound = { src: "demo/site/404", out: "404", nav: "" };
@@ -379,8 +434,29 @@ function main() {
     path.join(out, "404.html"),
     layout(notFound, "Not found", `<h1>Not found</h1>\n<p>There is no page here. Try <a href="/">the start</a>.</p>`),
   );
-  for (const f of ["style.css", "playground.js", "game.js", "game-core.js"]) fs.copyFileSync(path.join(here, f), path.join(out, f));
+  for (const f of ["style.css", "arcade.css", "playground.js", "game-boot.js", "manifest.webmanifest"]) fs.copyFileSync(path.join(here, f), path.join(out, f));
+  // The game's icons, for a phone's Home Screen. The SVG beside them is their source.
+  fs.mkdirSync(path.join(out, "icons"));
+  for (const f of fs.readdirSync(path.join(here, "icons")).filter((f) => f.endsWith(".png"))) {
+    fs.copyFileSync(path.join(here, "icons", f), path.join(out, "icons", f));
+  }
+  // The compiled game, beside the pages. It must hold no answer either, and stay small.
+  fs.mkdirSync(path.join(out, "arcade"));
+  for (const f of gameFiles) {
+    checkNoSpoilers(fs.readFileSync(path.join(gamePkg, f), "latin1"), f);
+    fs.copyFileSync(path.join(gamePkg, f), path.join(out, "arcade", f));
+  }
+  const size = gameSize(gamePkg);
+  checkBudget(size);
+  console.log(`build.mjs: the game is ${Math.round(size / 1024)} KB compressed (budget ${GAME_BUDGET / 1024} KB)`);
   console.log(`build.mjs: wrote ${pages.length + 1} pages to ${path.relative(process.cwd(), out) || "."}`);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main();
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  try {
+    main();
+  } catch (e) {
+    if (!(e instanceof Stop)) throw e;
+    die(e.message);
+  }
+}

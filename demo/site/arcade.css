@@ -1,0 +1,409 @@
+/* Proof or Bust: the stage. The game's page links this after style.css.
+
+   The stage is dark for every visitor; the page around it keeps the site's own light or dark
+   style. The colours are the design's palette, named once below. Text always sits on a solid
+   or near-solid panel, and every state has a word or a shape as well as a colour.
+
+   Everything that moves is inside "prefers-reduced-motion: no-preference", so a visitor who
+   asks for less motion gets none. No animation here is longer than half a second, and none
+   has to finish before the next press. */
+
+@property --angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@property --score { syntax: "<integer>"; inherits: true; initial-value: 0; }
+
+.game .stage {
+  --bg: #0a0c1c;
+  --text: #eef0ff;
+  --dim: #aab0d6;
+  --cyan: #22d3ee;
+  --pink: #fb4d8a;
+  --green: #4ade80;
+  --yellow: #facc15;
+  --violet: #a855f7;
+  --code-fg: #a5f3fc;
+  --code-bg: #070914;
+  --panel: rgb(10 12 28 / 0.8);
+  --raised: #14183a;
+  --edge: #6b73a8;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* Text on the stage is 17 px at the usual size, and every size inside the stage is in em,
+     so all of it follows this one. */
+  font-size: 1.0625rem;
+  -webkit-tap-highlight-color: transparent;
+
+  position: relative;
+  isolation: isolate;
+  margin: 1.25rem 0;
+  padding: 0.9rem;
+  border-radius: 18px;
+  overflow: hidden;
+  color: var(--text);
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(120% 70% at 0% 0%, #2b1055 0%, transparent 62%),
+    radial-gradient(120% 70% at 100% 100%, #06324a 0%, transparent 62%);
+  box-shadow: 0 0 34px rgb(34 211 238 / 0.18), 0 0 70px rgb(168 85 247 / 0.12);
+}
+
+/* On an iPhone or iPad the stage's text is the system's "body" text, which follows the text
+   size the owner chose in Settings (Dynamic Type). Safari on a Mac knows that font too, but
+   there it is 13 px, so the rule asks for a touch device as well. */
+@supports (font: -apple-system-body) and (-webkit-touch-callout: none) {
+  .game .stage { font: -apple-system-body; line-height: 1.6; }
+}
+
+/* The glowing border: a ring of gradient, cut out of a layer the size of the stage. A browser
+   that cannot cut it out (Safari before 15.4) would show the whole layer, over the game, so
+   there the stage has no glowing border. */
+@supports (mask-composite: exclude) {
+  .game .stage::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    padding: 2px;
+    border-radius: inherit;
+    background: conic-gradient(from var(--angle), var(--cyan), var(--violet), var(--pink), var(--cyan));
+    -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    pointer-events: none;
+  }
+}
+
+/* The effects layer, drawn by the game (game/src/fx): a grid behind what the player reads,
+   particles over it. Neither takes a click, and neither is there for a screen reader. Where
+   the grid cannot be drawn, the stage's own background above is what shows. */
+.game .stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.game .fx-grid { z-index: 0; }
+.game .fx-over { z-index: 2; }
+.game .stage[data-grid="still"] .fx-grid { display: none; }
+.game #fx-readout {
+  position: absolute; z-index: 2; right: 0.9rem; bottom: 0.2rem; margin: 0; padding: 0.1rem 0.5rem; border-radius: 6px;
+  background: var(--code-bg); color: var(--code-fg); font: 0.75em var(--mono); font-variant-numeric: tabular-nums; pointer-events: none;
+}
+.game #fx-readout[hidden] { display: none; }
+
+/* What the player reads and presses: above the grid, on a near-solid panel. */
+.game .screen {
+  position: relative;
+  z-index: 1;
+  padding: 1rem 1.1rem 1.1rem;
+  border-radius: 12px;
+  background: var(--panel);
+}
+.game .stage > .loading, .game .stage > #game-failed, .game .stage > noscript > p {
+  position: relative; z-index: 1; margin: 0; padding: 1.5rem 1.1rem; border-radius: 12px; background: var(--panel);
+}
+/* With scripts off nothing is loading: the stage says what the game needs instead. */
+@media (scripting: none) {
+  .game .stage > .loading { display: none; }
+}
+
+.game .stage :is(h2, .status, .label, .total, .rank, button) { font-family: var(--mono); }
+.game .stage a { color: var(--cyan); }
+.game .stage code { color: var(--code-fg); }
+.game .dim { color: var(--dim); font-weight: 400; }
+.game .label {
+  display: block; font-size: 0.8em; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim);
+}
+
+.game h2 {
+  margin: 0; padding: 0; border: 0; font-size: 1.45em; letter-spacing: 0.01em;
+  text-shadow: 0 0 18px rgb(34 211 238 / 0.55);
+}
+.game h2:focus, .game .outcome:focus { outline: none; }
+.game .card-box > :first-child { margin-top: 0; }
+.game .card-box > :last-child { margin-bottom: 0; }
+
+/* Above a round: the track, then where the player is and their score. */
+.game .hud { margin-bottom: 0.9rem; }
+.game .track { display: flex; gap: 4px; margin-bottom: 0.6rem; }
+.game .bar { flex: 1 1 0; height: 8px; border-radius: 4px; background: #2a2f4a; }
+.game .bar[data-state="green"] { background: var(--green); }
+.game .bar[data-state="yellow"] { background: var(--yellow); }
+.game .bar[data-state="red"] { background: var(--pink); }
+/* A finished bar also has a shape, so the colour is not the only sign: full, half, or low. */
+.game .bar[data-state="yellow"] { height: 6px; align-self: center; }
+.game .bar[data-state="red"] { height: 4px; align-self: flex-end; }
+.game .bar[data-state="now"] { background: var(--cyan); box-shadow: 0 0 10px var(--cyan); }
+.game .status {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1.25rem; margin: 0;
+  font-size: 0.92em; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.game .score { position: relative; display: inline-flex; align-items: baseline; gap: 0.5rem; }
+.game .gain { color: var(--green); font-weight: 700; }
+.game .streak { display: inline-flex; align-items: center; gap: 0.3rem; }
+.game .flame { display: inline-flex; width: 1.1em; height: 1.1em; color: var(--yellow); filter: drop-shadow(0 0 6px #f97316); }
+.game .flame[data-size="large"] { width: 1.6em; height: 1.6em; color: #fb923c; }
+.game .flame svg { width: 100%; height: 100%; }
+
+/* The round: its picture and title, its story, the rule and the claim. */
+.game .round-head { display: flex; align-items: center; gap: 0.8rem; margin: 0.2rem 0 0.6rem; }
+/* A title's long word may be broken where the largest text meets the narrowest phone, so
+   that it is never cut off at the stage's edge. */
+.game .round-head h2 { min-width: 0; overflow-wrap: anywhere; }
+.game .picture { flex: none; width: 3rem; height: 3rem; color: var(--cyan); filter: drop-shadow(0 0 8px rgb(34 211 238 / 0.8)); }
+.game .picture svg { display: block; width: 100%; height: 100%; }
+/* The site sets code in rem; on the stage it follows the stage's text size, as all else does. */
+.game .stage pre { font-size: 0.8em; }
+.game .stage pre.code {
+  margin: 0.8rem 0; padding: 0.8rem 0.9rem; border: 1px solid #1e2450; border-radius: 10px;
+  background: var(--code-bg); color: var(--code-fg); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.game .claim {
+  position: relative; margin: 0.8rem 0; padding: 0.7rem 0.9rem; border: 1px solid rgb(255 255 255 / 0.16); border-radius: 10px;
+  background: var(--raised); font-size: 1.1em; font-weight: 600;
+}
+
+/* Controls. Each is at least a fingertip: 44 by 44 px, with 8 px or more to its neighbour.
+   "manipulation" lets a tap act at once, with no wait for a second tap that would zoom. */
+.game :is(button, input, summary, a, textarea) { touch-action: manipulation; }
+.game button {
+  font-size: 1em; font-weight: 600; min-width: 2.75rem; min-height: 2.75rem; padding: 0.55rem 1rem; border-radius: 10px; cursor: pointer;
+  border: 1px solid var(--edge); background: var(--raised); color: var(--text);
+}
+.game button.primary {
+  border: 0; color: #06202a; background: linear-gradient(90deg, var(--cyan), var(--violet));
+  box-shadow: 0 0 22px rgb(34 211 238 / 0.35);
+}
+.game .bets button {
+  font-size: 1.05em; padding: 0.9rem 0.6rem;
+  border: 1px solid var(--cyan); background: #0c2a3a; color: var(--code-fg);
+  box-shadow: 0 0 18px rgb(34 211 238 / 0.25), inset 0 0 12px rgb(34 211 238 / 0.15);
+}
+.game .bets button.alt {
+  border-color: var(--pink); background: #3a0f24; color: #ffc2d8;
+  box-shadow: 0 0 18px rgb(251 77 138 / 0.25), inset 0 0 12px rgb(251 77 138 / 0.15);
+}
+.game button.quiet { border-color: transparent; background: none; color: var(--dim); text-decoration: underline; padding-left: 0; font-weight: 400; }
+.game button:disabled { opacity: 0.6; cursor: progress; }
+.game button:active:not(:disabled) { filter: brightness(1.35); }
+.game :is(button, input, summary, a, textarea):focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
+.game .bets button.alt:focus-visible { outline-color: var(--pink); }
+@media (hover: hover) {
+  .game button:hover:not(:disabled) { filter: brightness(1.2); }
+}
+.game .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+/* The two bets share a row at every width, half each: on a phone they sit under two thumbs. */
+.game .bets { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.game .restart { margin: 1.5rem 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; color: var(--dim); }
+
+/* The guess. */
+.game .fields { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; margin-bottom: 1rem; }
+.game .field { display: flex; flex-direction: column; gap: 0.25rem; flex: 1 1 9rem; max-width: 16rem; }
+.game .field label { font-weight: 600; }
+.game .field input {
+  font: inherit; font-size: max(1em, 16px); font-variant-numeric: tabular-nums; min-height: 2.75rem; padding: 0.5rem 0.6rem; width: 100%; box-sizing: border-box;
+  border: 1px solid var(--edge); border-radius: 8px; background: var(--code-bg); color: var(--text);
+}
+.game .field input[aria-invalid="true"] { border-color: var(--pink); border-width: 2px; }
+.game .field-error { color: #ff8fb4; font-size: 0.9em; }
+
+/* A result. */
+.game .outcome { margin: 0.8rem 0; padding: 0.6rem 0.9rem; border-left: 4px solid var(--edge); border-radius: 0 10px 10px 0; background: var(--raised); }
+.game .outcome.good { border-color: var(--green); }
+.game .outcome.mid { border-color: var(--yellow); }
+.game .outcome.bad { border-color: var(--pink); }
+.game .outcome .points { display: inline-block; font-weight: 700; white-space: nowrap; }
+.game details { margin: 1rem 0; }
+
+/* The stamp. It repeats the result line under it, so its words come from here and are not in
+   the page's text. Each tone has its own border as well as its own colour. */
+.game .stamp {
+  width: fit-content; margin: 1.1rem 0 0.9rem 0.4rem; padding: 0.3rem 0.8rem; border: 3px solid currentColor; border-radius: 8px;
+  font: 900 1.5em/1.1 var(--mono); letter-spacing: 0.08em; transform: rotate(-6deg); transform-origin: 20% 50%;
+  color: var(--yellow); text-shadow: 0 0 14px currentColor; box-shadow: 0 0 16px rgb(250 204 21 / 0.3), inset 0 0 10px rgb(250 204 21 / 0.2);
+}
+.game .stamp::before { content: attr(data-stamp); }
+.game .stamp[data-tone="good"] { color: var(--green); box-shadow: 0 0 16px rgb(74 222 128 / 0.33), inset 0 0 10px rgb(74 222 128 / 0.2); }
+.game .stamp[data-tone="bad"] { color: var(--pink); border-style: dashed; box-shadow: 0 0 16px rgb(251 77 138 / 0.33), inset 0 0 10px rgb(251 77 138 / 0.2); }
+.game .stamp[data-tone="mid"] { border-style: double; border-width: 5px; }
+
+/* What AnTT ruled, on the claim's own card: a crack down a claim it refused, a shield on
+   one it proved. Each has a column of its own at the card's right edge, so that it is
+   never drawn across the words. The crack is stretched to the card's height, whatever
+   that is, and its line keeps one thickness. */
+.game .claim[data-mark] { padding-right: 3.4rem; }
+.game .claim[data-mark="crack"] { border-color: var(--pink); }
+.game .claim[data-mark="shield"] { border-color: var(--green); }
+.game .mark { position: absolute; pointer-events: none; }
+.game .mark svg { display: block; width: 100%; height: 100%; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.game .crack { top: 0; bottom: 0; right: 0.5rem; width: 2.4rem; }
+.game .crack path { stroke: var(--pink); stroke-width: 2.5; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 4px var(--pink)); }
+.game .shield { right: 0.7rem; top: 50%; width: 2.2rem; height: 2.2rem; margin-top: -1.1rem; filter: drop-shadow(0 0 6px rgb(74 222 128 / 0.7)); }
+.game .shield path { stroke: var(--green); stroke-width: 2; }
+/* On a phone the mark's column is narrower, to leave the words more room. If one word is
+   still wider than the room it has, it breaks: it does not run under the mark. */
+.game .claim { overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .game .claim[data-mark] { padding-right: 2.3rem; }
+  .game .crack { right: 0.3rem; width: 1.6rem; }
+  .game .shield { right: 0.4rem; width: 1.6rem; height: 1.6rem; margin-top: -0.8rem; }
+}
+
+/* The strip: three steps that say what the referee did. */
+.game .strip { display: grid; gap: 0.5rem; margin: 0.8rem 0; padding: 0; list-style: none; counter-reset: step; }
+.game .strip li {
+  display: grid; grid-template-columns: 1.7rem 1fr; column-gap: 0.6rem; align-items: start;
+  padding: 0.55rem 0.7rem; border-radius: 12px; background: rgb(255 255 255 / 0.06); counter-increment: step;
+}
+.game .strip li::before {
+  content: counter(step); grid-row: 1 / span 3; display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%;
+  background: var(--cyan); color: #06202a; font: 700 0.8em var(--mono);
+}
+.game .strip li > * { grid-column: 2; }
+.game .strip .label { font-size: 0.7em; }
+.game .claim .label { font-size: 0.72em; }
+.game .strip .said:empty::before { content: "…"; color: var(--dim); }
+.game .strip li.dim::before, .game .strip li:has(.said:empty)::before { background: #2a2f4a; color: var(--dim); }
+
+/* Step 2's picture: every number a player could type, as a line. A proof covers the whole
+   line; a test is one dot on it. The dots are not placed by value. Each state has a shape:
+   a full bar, a bar that stops, a ring for numbers that are safe, a cross for numbers that
+   break the claim. */
+.game .numberline { position: relative; display: block; height: 2.5rem; margin: 0.45rem 0 0.15rem; max-width: 26rem; }
+.game .numberline::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0.5rem; height: 4px; border-radius: 2px;
+  background: repeating-linear-gradient(90deg, #4a5080 0 2px, #2a2f4a 2px 12.5%);
+}
+.game .numberline .fill {
+  position: absolute; left: 0; top: 0.5rem; height: 4px; width: 0; border-radius: 2px; transform-origin: left;
+  background: var(--green); box-shadow: 0 0 10px var(--green);
+}
+.game .numberline:is([data-line="all"], [data-line="yours-safe-all"]) .fill { width: 100%; height: 8px; top: calc(0.5rem - 2px); border-radius: 4px; }
+.game .numberline[data-line="stopped"] .fill { width: 62%; background: var(--cyan); box-shadow: 0 0 10px var(--cyan); }
+.game .numberline[data-line="checking"] .fill {
+  width: 100%; box-shadow: none; opacity: 0.8;
+  background: repeating-linear-gradient(90deg, var(--cyan) 0 8px, transparent 8px 16px);
+}
+.game .numberline .dot {
+  display: none; position: absolute; top: calc(0.5rem + 2px); width: 1.1rem; height: 1.1rem; margin: -0.55rem 0 0 -0.55rem;
+  box-sizing: border-box; border: 3px solid var(--cyan); border-radius: 50%; background: var(--bg);
+}
+.game .numberline .yours { left: 30%; }
+.game .numberline .theirs { left: 62%; }
+.game .numberline:is([data-line^="yours"]) .yours,
+.game .numberline:is([data-line="stopped"], [data-line="yours-safe-theirs"]) .theirs { display: block; }
+/* Numbers that break the claim: a filled dot with a cross. */
+.game .numberline .theirs, .game .numberline[data-line="yours-breaks"] .yours {
+  border-color: var(--pink); background: var(--pink) linear-gradient(45deg, transparent 43%, var(--bg) 43% 57%, transparent 57%);
+  box-shadow: 0 0 0 4px rgb(251 77 138 / 0.3);
+}
+.game .numberline .theirs::before, .game .numberline[data-line="yours-breaks"] .yours::before {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: linear-gradient(-45deg, transparent 43%, var(--bg) 43% 57%, transparent 57%);
+}
+.game .numberline .dot::after {
+  position: absolute; top: 1.15rem; left: 50%; transform: translateX(-50%); white-space: nowrap;
+  font: 600 0.68em var(--mono); color: var(--dim);
+}
+.game .numberline .yours::after { content: "yours"; }
+.game .numberline .theirs::after { content: "AnTT's"; }
+.game summary { cursor: pointer; color: var(--cyan); min-height: 2.75rem; padding: 0.6rem 0; box-sizing: border-box; }
+
+/* The rules card's picture of 3 − 5. */
+.game .hops { max-width: 22rem; margin: 0.2rem 0 0.8rem 1.2rem; color: var(--dim); }
+.game .hops svg { display: block; width: 100%; height: auto; overflow: visible; }
+.game .hops :is(.axis, .tick) { stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.game .hops .wall { stroke: var(--pink); stroke-width: 4; stroke-linecap: round; }
+.game .hops text { fill: currentColor; font: 600 12px var(--mono); text-anchor: middle; }
+.game .hops .hop { fill: none; stroke: var(--cyan); stroke-width: 2.5; stroke-linecap: round; }
+.game .hops .hop.stopped { stroke: var(--pink); stroke-dasharray: 4 5; opacity: 0.8; }
+.game .hops .hop.stopped + .hop.stopped { opacity: 0.4; }
+.game .hops .from { fill: var(--cyan); }
+.game .hops .to { fill: var(--pink); stroke: var(--text); stroke-width: 2; }
+
+/* The end. */
+.game .end { text-align: center; }
+.game .end .actions { justify-content: center; }
+.game .badge { display: block; width: 7rem; margin: 0.6rem auto 0; filter: drop-shadow(0 0 14px rgb(168 85 247 / 0.6)); }
+.game .badge svg { display: block; width: 100%; height: auto; }
+.game .badge .shield { fill: var(--raised); stroke: var(--violet); stroke-width: 3; stroke-linejoin: round; }
+.game .badge .star { fill: #2a2f4a; }
+.game .badge .star.lit { fill: var(--yellow); }
+.game .total { font-size: 2.1em; font-weight: 700; margin: 0.5rem 0 0; font-variant-numeric: tabular-nums; text-shadow: 0 0 18px rgb(34 211 238 / 0.5); }
+.game .rank { font-size: 1.25em; font-weight: 600; color: var(--yellow); margin: 0 0 0.75rem; }
+/* Small enough that a game's ten squares share one row on a phone. */
+.game .squares { font-size: 1.2em; margin: 0.5rem 0; overflow-wrap: anywhere; }
+.game .squares span { display: inline-block; margin: 0 0.05em; }
+.game textarea.share { font: inherit; width: 100%; box-sizing: border-box; background: var(--code-bg); color: var(--text); border: 1px solid var(--edge); border-radius: 8px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The border turns slowly. Twenty steps a second is enough for a slow turn, and each step
+     is a repaint, so no more than that. */
+  .game .stage::before { animation: turn 12s steps(240) infinite; }
+  @keyframes turn { to { --angle: 360deg; } }
+
+  /* The score counts up to its new value. The number in the page is always the final one;
+     this draws a counter over it, which the browser runs from the old --score to the new. */
+  .game #game-score { transition: --score 0.5s ease-out; counter-reset: score var(--score); }
+  .game #game-score .n { position: relative; color: transparent; }
+  .game #game-score .n::after { content: counter(score); position: absolute; left: 0; top: 50%; translate: 0 -50%; color: var(--text); }
+  /* The same, with nothing to read out: a screen reader has the real number already. */
+  .game #game-score .n::after { content: counter(score) / ""; }
+
+  /* A verdict lands: the stamp thumps down like a spring, the crack draws itself, the shield
+     pops, the strip's steps arrive one after another, and the number line fills or stops.
+     A wrong bet shakes the claim's card; a miss shakes the fields. */
+  .game .stamp {
+    animation: thump 0.5s both;
+    animation-timing-function: linear(0, 0.36 9%, 0.87 20%, 1.08 28%, 1.13 35%, 1.08 46%, 1.01 62%, 0.99 75%, 1);
+  }
+  @keyframes thump { from { opacity: 0; transform: rotate(-22deg) scale(2.6); } 20% { opacity: 1; } }
+  /* The crack runs down the card: it is uncovered from the top. */
+  .game .crack { animation: split 0.35s 0.15s ease-out backwards; }
+  @keyframes split { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+  .game .shield { animation: pop 0.4s 0.1s both; }
+  .game .shake { animation: shake 0.4s; }
+  /* A second miss shakes the same fields again. An animation starts over only when its name
+     changes, so every other miss uses the same shake under a second name. */
+  .game .shake.again { animation-name: shake-again; }
+  @keyframes shake {
+    20% { transform: translateX(-7px); } 40% { transform: translateX(6px); }
+    60% { transform: translateX(-4px); } 80% { transform: translateX(3px); }
+  }
+  @keyframes shake-again {
+    20% { transform: translateX(-7px); } 40% { transform: translateX(6px); }
+    60% { transform: translateX(-4px); } 80% { transform: translateX(3px); }
+  }
+  .game .strip li { animation: rise 0.3s ease-out both; }
+  .game .strip li:nth-child(2) { animation-delay: 0.08s; }
+  .game .strip li:nth-child(3) { animation-delay: 0.16s; }
+  .game .numberline .fill { animation: fill 0.35s 0.15s ease-out both; }
+  @keyframes fill { from { transform: scaleX(0); } }
+  .game .numberline .dot { animation: pop 0.3s 0.2s both; }
+  .game .numberline[data-line="checking"] .fill { animation: sweep 0.5s linear infinite; }
+  @keyframes sweep { to { background-position-x: 16px; } }
+
+  .game .gain { animation: rise 0.5s ease-out both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(0.6em); } to { opacity: 1; transform: none; } }
+  .game .flame { animation: pop 0.4s both; }
+  .game .bar { transition: background-color 0.3s, height 0.3s; }
+  .game button { transition: filter 0.15s, transform 0.15s; }
+  .game .hops .hop { stroke-dasharray: 60; stroke-dashoffset: 60; animation: hop 0.3s calc(0.3s + var(--i) * 0.12s) ease-out forwards; }
+  .game .hops .hop.stopped { stroke-dasharray: 4 5; stroke-dashoffset: 0; animation-name: appear; animation-fill-mode: backwards; }
+  @keyframes hop { to { stroke-dashoffset: 0; } }
+  @keyframes appear { from { opacity: 0; } }
+  .game .squares span { animation: pop 0.4s calc(var(--i) * 70ms) both; }
+  .game .badge .star.lit { transform-box: fill-box; transform-origin: center; animation: pop 0.4s calc(0.2s + var(--i) * 90ms) both; }
+  @keyframes pop {
+    from { opacity: 0; transform: scale(0.2); }
+    60% { opacity: 1; transform: scale(1.25); }
+    to { opacity: 1; transform: none; }
+  }
+
+  /* Between rounds the title, the picture and the claim's card slide to the next round's,
+     where the browser has view transitions (see Store::morph). The rest of the page is not
+     part of it, and changes at once. The whole thing is over inside the 0.4 s in which
+     presses are ignored, because a page in transition takes no clicks. */
+  :root { view-transition-name: none; }
+  .game #game-title { view-transition-name: game-title; }
+  .game .picture { view-transition-name: game-picture; }
+  .game .claim { view-transition-name: game-claim; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 0.3s; }
+  ::view-transition-old(game-picture), ::view-transition-old(game-title) { animation-name: leave; }
+  ::view-transition-new(game-picture), ::view-transition-new(game-title) { animation-name: arrive; }
+  @keyframes leave { to { opacity: 0; transform: translateX(-1.5rem); } }
+  @keyframes arrive { from { opacity: 0; transform: translateX(1.5rem); } }
+}

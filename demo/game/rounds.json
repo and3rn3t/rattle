@@ -1,6 +1,7 @@
 [
   {
     "id": "r01_xp",
+    "picture": "star",
     "title": "Bonus XP",
     "story": "You finish a quest, and the game hands you some bonus XP.",
     "code": "gain(xp, bonus):\n  your new XP is xp + bonus",
@@ -31,6 +32,7 @@
   },
   {
     "id": "r02_levelup",
+    "picture": "arrow-up",
     "title": "Level up",
     "story": "The game makes a promise: reach 100 XP and you are level 2.",
     "code": "level(xp):\n  if 100 is less than xp:\n    you are level 2\n  otherwise:\n    you are level 1",
@@ -62,6 +64,7 @@
   },
   {
     "id": "r03_heal",
+    "picture": "heart",
     "title": "Hit and heal",
     "story": "A monster hits you. Then a healer gives back exactly as much health as the hit was worth.",
     "code": "after(health, damage):\n  take the hit:  health − damage\n  then heal:     add damage back",
@@ -101,6 +104,7 @@
   },
   {
     "id": "r04_highscore",
+    "picture": "trophy",
     "title": "High score",
     "story": "After each run, the game keeps the better of your old best and your latest score.",
     "code": "best(old, latest):\n  if old is at most latest:\n    keep latest\n  otherwise:\n    keep old",
@@ -135,6 +139,7 @@
   },
   {
     "id": "r05_loot",
+    "picture": "chest",
     "title": "Split the loot",
     "story": "Two players open a chest and split the gold evenly.",
     "code": "share(gold):\n  each player gets gold ÷ 2\n  (whole coins only, rounded down)",
@@ -166,6 +171,7 @@
   },
   {
     "id": "r06_coupon",
+    "picture": "tag",
     "title": "Coupon",
     "story": "The shop lets you use a coupon, worth some coins, on any item.",
     "code": "cost(price, coupon):\n  you pay price − coupon",
@@ -200,6 +206,7 @@
   },
   {
     "id": "r07_potion",
+    "picture": "potion",
     "title": "Health potion",
     "story": "A potion restores 20 health, but never takes you above your maximum health.",
     "code": "drink(health, max):\n  if health + 20 is at most max:\n    you have health + 20\n  otherwise:\n    you have max",
@@ -239,6 +246,7 @@
   },
   {
     "id": "r08_trade",
+    "picture": "trade",
     "title": "Fair trade",
     "story": "You give some coins to a friend. The game only allows it if you have enough.",
     "code": "give(amount, mine, friend):\n  if amount is at most mine:\n    I have mine − amount\n    my friend has friend + amount\n  otherwise: nothing changes",
@@ -280,6 +288,7 @@
   },
   {
     "id": "r09_speed",
+    "picture": "dial",
     "title": "Speed limit",
     "story": "A racing game keeps your speed between the track's slowest and fastest allowed speeds.",
     "code": "limit(slowest, fastest, speed):\n  if speed is less than slowest:\n    go slowest\n  or if fastest is less than speed:\n    go fastest\n  otherwise:\n    go speed",
@@ -332,6 +341,7 @@
   },
   {
     "id": "r10_boss",
+    "picture": "boss",
     "title": "Final boss: the patched trade",
     "story": "An update changed the trade rule. It looks almost the same as in round 8.",
     "code": "give(amount, mine, friend):\n  if amount is at most mine + 1:\n    I have mine − amount\n    my friend has friend + amount\n  otherwise: nothing changes",

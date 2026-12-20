@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Proof or Bust's icon: the game's stamp, with a tick for "proved", on the stage's
+       background. It has no words, because none would be readable at the size of an icon.
+       The PNGs beside this file are drawn from it by render-icons.mjs (npm run icons). -->
+  <defs>
+    <radialGradient id="violet" cx="0" cy="0" r="1"><stop offset="0" stop-color="#2b1055"/><stop offset="0.75" stop-color="#2b1055" stop-opacity="0"/></radialGradient>
+    <radialGradient id="teal" cx="1" cy="1" r="1"><stop offset="0" stop-color="#06324a"/><stop offset="0.75" stop-color="#06324a" stop-opacity="0"/></radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="12"/></filter>
+  </defs>
+  <rect width="512" height="512" fill="#0a0c1c"/>
+  <rect width="512" height="512" fill="url(#violet)"/>
+  <rect width="512" height="512" fill="url(#teal)"/>
+  <!-- The floor's lines, running to a horizon. -->
+  <g stroke="#22d3ee" stroke-width="3" opacity="0.35" fill="none">
+    <path d="M0 356H512M0 392H512M0 446H512"/>
+    <path d="M256 356V512M176 356 72 512M336 356 440 512M96 356-120 512M416 356 632 512"/>
+  </g>
+  <g transform="rotate(-8 256 236)" fill="none" stroke="#4ade80" stroke-linecap="round" stroke-linejoin="round">
+    <g filter="url(#glow)" opacity="0.7" stroke-width="26">
+      <rect x="92" y="126" width="328" height="220" rx="34"/>
+      <path d="M178 238l54 54 104-116"/>
+    </g>
+    <rect x="92" y="126" width="328" height="220" rx="34" stroke-width="22"/>
+    <path d="M178 238l54 54 104-116" stroke-width="34"/>
+  </g>
+</svg>

@@ -9,7 +9,7 @@ demo/exercises/check.sh  # five short AnTT exercises to solve yourself, with hin
 demo/setup.sh --full     # also gets the rattle compiler: a prebuilt one if published, else a 4 to 6 hour bootstrap
 ```
 
-New to Rattle? [How Rattle works](HOW_IT_WORKS.md) has a diagram of how a program becomes a verified executable, and of which parts you have to trust. [The glossary](GLOSSARY.md) explains the terms in plain words. These pages, with the tour's output, are also a website: <https://rattle.andernet.dev>, made by [`site/`](site/README.md). Its [playground](https://rattle.andernet.dev/playground) runs the AnTT exercises in your browser, with nothing to install, and its game, [Proof or Bust](https://rattle.andernet.dev/game), needs no AnTT at all: you bet whether a claim is always true, and AnTT referees. The game's rounds are in [`game/`](game/).
+New to Rattle? [How Rattle works](HOW_IT_WORKS.md) has a diagram of how a program becomes a verified executable, and of which parts you have to trust. [The glossary](GLOSSARY.md) explains the terms in plain words. These pages, with the tour's output, are also a website: <https://rattle.andernet.dev>, made by [`site/`](site/README.md). Its [playground](https://rattle.andernet.dev/playground) runs the AnTT exercises in your browser, with nothing to install, and its game, [Proof or Bust](https://rattle.andernet.dev/game), needs no AnTT at all: you bet whether a claim is always true, and AnTT referees. The game's rounds are in [`game/`](game/); the game itself is written in Rust and compiled to WebAssembly, in [`site/game/`](site/game/).
 
 ## Which machine to use
 

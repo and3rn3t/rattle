@@ -70,23 +70,42 @@ jobs:
           cache: npm
           cache-dependency-path: demo/site/package-lock.json
 
-      - name: Build the website's pages and the checker's build context
+      # The game is a Rust crate, compiled to WebAssembly by build.sh below. rustup installs the
+      # version and the target that demo/site/game/rust-toolchain.toml names. Keep what it
+      # compiles, and the wasm-bindgen tool that game/build.sh downloads, between runs.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            demo/site/game/target
+            demo/site/game/.tools
+          key: game-${{ runner.os }}-${{ hashFiles('demo/site/game/Cargo.lock', 'demo/site/game/rust-toolchain.toml') }}
+
+      - name: Game rules
+        working-directory: demo/site/game
+        run: cargo test
+
+      - name: Build the game, the website's pages and the checker's build context
         run: demo/site/build.sh
 
       - name: Test the checker
         run: demo/site/container/test.sh
 
-      - name: Game unit tests
+      - name: Build guards
         working-directory: demo/site
         run: npm run test:unit
 
       # The version of Playwright in package-lock.json decides which Chromium this installs.
-      - name: Install a browser for the game's test
+      # Chromium plays every scenario; WebKit, Safari's engine, plays a short game as an iPhone.
+      - name: Install browsers for the game's test
         working-directory: demo/site
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium webkit
 
       - name: Play the game in a browser
         run: demo/site/test/e2e/run.sh
+        env:
+          WEBKIT: "1"
 
       - name: Build the Worker
         working-directory: demo/site
