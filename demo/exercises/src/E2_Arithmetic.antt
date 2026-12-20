@@ -1,0 +1,26 @@
+-- Exercise 2: arithmetic for every input
+--
+-- `refl` checks one case. `omega` proves a claim about natural numbers for
+-- all values at once: it reads the hypotheses in scope, such as `enough`
+-- below, and decides linear arithmetic with +, -, ≤ and <.
+--
+-- On natural numbers, subtraction stops at zero: 3 - 5 is 0.
+--
+-- Replace each `?name` with a proof, then run: demo/exercises/check.sh 2
+
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from std.Path use refl, ◌≡◌
+
+-- 2a. Pay with enough money, and the change plus the price is what you had.
+pub change_back : (balance price : ℕ) → price ≤ balance → (balance - price) + price ≡ balance
+change_back balance price enough = ?a
+
+-- 2b. Pay with too little, and subtraction leaves nothing.
+pub nothing_left : (balance price : ℕ) → balance ≤ price → balance - price ≡ 0
+nothing_left balance price short = ?b
+
+-- 2c. Two facts together. Before you fill it in, try `check.sh 2` and look
+--     at the goal AnTT prints for `?c`: the hypotheses above the line `⊢`
+--     are what `omega` gets to read.
+pub within_budget : (spent limit budget : ℕ) → spent ≤ limit → limit < budget → spent + 1 ≤ budget
+within_budget spent limit budget h1 h2 = ?c

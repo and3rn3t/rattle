@@ -1,0 +1,22 @@
+-- Exercise 1: proofs that are computations
+--
+-- A proof is a term. The simplest one is `refl`: it proves `a ≡ b` when AnTT
+-- can compute `a` and `b` to the same value.
+--
+-- Replace each `?name` with a proof, then run: demo/exercises/check.sh 1
+
+from Prim.Native.Nat use ℕ, ◌+◌, ◌*◌
+from std.Path use refl, ◌≡◌
+
+-- 1a. Arithmetic on numerals computes, so this needs no reasoning at all.
+pub sum_of_squares : 3 * 3 + 4 * 4 ≡ 25
+sum_of_squares = ?a
+
+-- A price in cents, from euros and cents.
+pub cents : ℕ → ℕ → ℕ
+cents euros c = euros * 100 + c
+
+-- 1b. The same idea, but through a definition. Try `refl` first and read what
+--     AnTT says: definitions stay shut until a proof asks to open them.
+pub price : cents 12 50 ≡ 1250
+price = ?b

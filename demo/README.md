@@ -3,9 +3,10 @@
 This folder sets up a machine to try Rattle and walks you through what makes it useful. It holds no part of Rattle itself.
 
 ```sh
-demo/setup.sh          # builds AnTT, the proof checker: about 15 minutes, 9 GiB of memory
-demo/tour.sh           # checks the proofs below, and runs verified programs if the compiler is built
-demo/setup.sh --full   # also bootstraps the rattle compiler: 4 to 6 hours, 12 cores, 32 GiB of memory
+demo/setup.sh            # builds AnTT, the proof checker: about 15 minutes, 9 GiB of memory
+demo/tour.sh             # checks the proofs below, and runs verified programs if the compiler is built
+demo/exercises/check.sh  # five short AnTT exercises to solve yourself, with hints
+demo/setup.sh --full     # also bootstraps the rattle compiler: 4 to 6 hours, 12 cores, 32 GiB of memory
 ```
 
 ## Which machine to use
@@ -57,6 +58,7 @@ The costs are real: Rattle runs only on x86-64 Linux, its [standard library is i
 
 ## Things to try
 
+- Work through [the exercises](exercises/README.md), from a one-word proof to finding a bug from a counterexample. When a message from AnTT is unclear, [Reading AnTT's output](READING_OUTPUT.md) explains it.
 - Break a proof on purpose. In `ledger/src/Ledger.antt`, change `b.tomas + cents` to `b.tomas + cents + 1` in `pay_tomas`, then run `antt/target/release/antt check demo/ledger/src`. AnTT refuses `pay_tomas_keeps_total` with values that break it, and will not admit the two theorems that rest on it.
 - Ask AnTT what a goal is. Replace the proof of `payment_exact` with `?goal` and run `antt check --allow-holes demo/ledger/src/Ledger.antt`.
 - Read [the guide](../rattle/docs/GUIDE.md), then the [AnTT primer](../antt/docs/primer.md). If you use an agent, point it at [`skills/`](../skills).

@@ -44,6 +44,9 @@ else
   say "✔ Refused, as it should be. A test suite passes this bug unless a test happens to overdraw."
 fi
 rm -rf "$ANTT_CACHE_DIR"
+say ""
+say "To write proofs yourself, try the exercises: demo/exercises/check.sh"
+say "demo/READING_OUTPUT.md explains what AnTT's messages mean."
 
 title "Part 2: Rattle programs, verified and run"
 if [ ! -x "$root/rattle/build/rattle" ] || ! command -v bazel >/dev/null; then
@@ -77,4 +80,4 @@ say "3. A function with a contract, and a handwritten proof of it:"
 run sed -n '/pub fn max/,/^}/p' tests/programs/separate/a/src/lib.rt
 run bazel build //tests/programs/separate/a
 say ""
-say "Tour over. Next: rattle/docs/GUIDE.md, and demo/README.md for things to try."
+say "Tour over. Next: rattle/docs/GUIDE.md, the exercises in demo/exercises, and demo/README.md for things to try."

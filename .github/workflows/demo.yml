@@ -1,0 +1,54 @@
+# Checks that the demo kit still works: demo/setup.sh builds AnTT, part 1 of demo/tour.sh
+# accepts demo/ledger and refuses demo/ledger-broken, and the AnTT exercises' self-test
+# passes. Part 2 of the tour needs the rattle compiler, which takes hours to build, so it
+# is skipped here.
+name: Demo
+
+on:
+  push:
+    branches: [main]
+    paths: ["demo/**", "antt/**", ".github/workflows/demo.yml"]
+  pull_request:
+    paths: ["demo/**", "antt/**", ".github/workflows/demo.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tour:
+    # A standard runner has 4 cores and 16 GB, enough for AnTT's build (about 9 GiB).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      # Building AnTT takes about 15 minutes, so keep its binaries between runs. The key is
+      # git's hash of all of antt/, so any change there builds AnTT again.
+      - name: Key for the AnTT build
+        id: antt
+        run: echo "tree=$(git rev-parse HEAD:antt)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            antt/target/release/antt
+            antt/target/release/antt-core
+          key: antt-${{ runner.os }}-${{ steps.antt.outputs.tree }}
+
+      - name: Set up (builds AnTT unless the cache has it)
+        run: demo/setup.sh
+
+      - name: Tour, part 1
+        run: demo/tour.sh
+        env:
+          NO_PAUSE: "1"
+          TERM: dumb
+
+      - name: AnTT exercises
+        run: demo/exercises/check.sh --self-test
+        env:
+          TERM: dumb

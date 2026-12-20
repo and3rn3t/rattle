@@ -1,0 +1,38 @@
+-- Exercise 4: claims about lists of any length
+--
+-- No tactic does induction for you. Instead, a proof about lists is a
+-- function with one clause for `[]` and one for `x ∷ xs`, and the clause for
+-- `x ∷ xs` may call the proof itself on `xs`. That call is the induction
+-- hypothesis: hand it to a tactic in a list, as in `omega (some_fact)`.
+--
+-- Replace each `?name` with a proof, then run: demo/exercises/check.sh 4
+
+from Prim.Native.Nat use ℕ, ◌+◌, ◌*◌
+from std.List use List, [], ◌∷◌
+from std.Path use refl, ◌≡◌
+
+-- The sum of a list of amounts.
+pub total : List ℕ → ℕ
+total [] = 0
+total (x ∷ xs) = x + total xs
+
+-- Every amount, doubled.
+pub doubled : List ℕ → List ℕ
+doubled [] = []
+doubled (x ∷ xs) = (x + x) ∷ doubled xs
+
+-- Two lists, one after the other.
+pub join : List ℕ → List ℕ → List ℕ
+join [] ys = ys
+join (x ∷ xs) ys = x ∷ join xs ys
+
+-- 4a. The clauses are written for you: fill in both.
+pub total_doubled : (xs : List ℕ) → total (doubled xs) ≡ 2 * total xs
+unfolding total doubled
+total_doubled [] = ?nil
+total_doubled (x ∷ xs) = ?cons
+
+-- 4b. Now write the clauses yourself. Which list do you split on?
+pub total_join : (xs ys : List ℕ) → total (join xs ys) ≡ total xs + total ys
+unfolding total join
+total_join xs ys = ?todo

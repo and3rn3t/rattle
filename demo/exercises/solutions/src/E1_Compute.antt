@@ -1,0 +1,12 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌*◌
+from std.Path use refl, ◌≡◌
+
+pub sum_of_squares : 3 * 3 + 4 * 4 ≡ 25
+sum_of_squares = refl
+
+pub cents : ℕ → ℕ → ℕ
+cents euros c = euros * 100 + c
+
+pub price : cents 12 50 ≡ 1250
+unfolding cents
+price = refl
