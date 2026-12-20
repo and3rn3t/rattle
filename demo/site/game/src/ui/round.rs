@@ -11,6 +11,7 @@ use super::drawings::{Crack, Flame, Shield};
 use super::{Act, RoundData, Store};
 use crate::api::{self, Claim, Failure};
 use crate::art::picture;
+use crate::fx::{self, sim::Burst};
 use crate::rules::{Bet, TRIES, describe_track, flame_size, parse_guess, score_round, track_states};
 use crate::state::RoundResult;
 use crate::story::{Mark, Outcome, Story, Tone, outcome, story};
@@ -477,5 +478,25 @@ fn referee(store: Store, guess: Option<Vec<u32>>) {
             g.squares.push(scored.square);
         });
         store.show("#game-outcome");
+        if what != Outcome::Miss {
+            store.drawn(move || land(story(what)));
+        }
+    });
+}
+
+/// A verdict lands: the grid pulses, sparks fly off the stamp, and a refused claim's card
+/// sheds shards from its crack.
+fn land(told: Story) {
+    let find = |selector: &str| document().query_selector(selector).ok().flatten();
+    fx::with(|fx| {
+        fx.pulse(told.tone);
+        if let Some(stamp) = find("#game .stamp") {
+            fx.burst(Burst::Sparks, &stamp);
+        }
+        if told.mark == Some(Mark::Crack) {
+            if let Some(crack) = find("#game .claim .crack") {
+                fx.burst(Burst::Shards, &crack);
+            }
+        }
     });
 }

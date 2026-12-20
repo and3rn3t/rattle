@@ -27,9 +27,11 @@ const reload = async (page) => {
   await started(page);
 };
 
-/** Runs `body` with the game open in a new page, and closes the page after it. */
-async function withGame(options, body) {
+/** Runs `body` with the game open in a new page, and closes the page after it. `init` is a
+ *  function to run in the page before anything else; the other options are the page's. */
+async function withGame({ init, ...options }, body) {
   const page = await browser.newPage({ viewport: { width: 1100, height: 1000 }, ...options });
+  if (init) await page.addInitScript(init); // runs in the page before the game does
   page.errors = [];
   page.plays = 0; // requests to the referee
   page.on("pageerror", (e) => page.errors.push(e.message));
@@ -562,4 +564,91 @@ test("with reduced motion the same words are there and nothing moves", () =>
     await tellsItsStory(page, "broke-it");
     assert.equal(await moving(), 0, "nothing moves on a result");
     assert.equal(await score(page), 300);
+  }));
+
+// --- The effects layer ---------------------------------------------------------------------
+
+const stage = (page, name) => page.getAttribute("#game .stage", name);
+const bursts = async (page) => Number(await stage(page, "data-bursts"));
+
+test("effects run, and stop for reduced motion", async () => {
+  const r2 = rounds[1];
+  await withGame({}, async (page) => {
+    assert.equal(await stage(page, "data-grid"), "shader", "the grid is drawn by a shader");
+    assert.equal(await stage(page, "data-motion"), "full");
+    assert.equal(await stage(page, "data-bursts"), "0", "no burst before a verdict");
+    await toRoundTwo(page);
+    const before = await bursts(page);
+    assert.ok(before >= 1, "a verdict throws sparks");
+    await act(page, "bet-break");
+    await guess(page, r2, r2.breaks[0]);
+    assert.equal(await outcome(page), "broke-it");
+    await page.waitForFunction((n) => Number(document.querySelector("#game .stage").dataset.bursts) >= n, before + 2);
+    await act(page, "next"); // 450 ms after the result, with the particles still in the air
+    assert.ok(await roundShown(page, 3), "Next round works while the effects run");
+    assert.deepEqual(page.errors, []);
+  });
+  await withGame({ reducedMotion: "reduce" }, async (page) => {
+    assert.equal(await stage(page, "data-motion"), "reduced");
+    await toRoundTwo(page);
+    await act(page, "bet-break");
+    await guess(page, r2, r2.breaks[0]);
+    assert.equal(await outcome(page), "broke-it");
+    await page.waitForTimeout(1000);
+    assert.equal(await stage(page, "data-bursts"), "0", "no burst with reduced motion");
+    assert.deepEqual(page.errors, []);
+  });
+});
+
+test("without WebGL the game plays", () =>
+  withGame(
+    {
+      init: () => {
+        const real = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
+          return kind === "webgl2" ? null : real.call(this, kind, ...rest);
+        };
+      },
+    },
+    async (page) => {
+      assert.equal(await stage(page, "data-grid"), "still", "a still background in place of the grid");
+      await act(page, "start");
+      await act(page, "bet-true");
+      assert.equal(await outcome(page), "proved");
+      assert.ok((await bursts(page)) >= 1, "the sparks need no WebGL");
+      assert.deepEqual(page.errors, []);
+    },
+  ));
+
+test("losing the graphics context mid-round leaves the round playable", () =>
+  withGame({}, async (page) => {
+    const r2 = rounds[1];
+    await toRoundTwo(page);
+    await act(page, "bet-break");
+    assert.equal(await stage(page, "data-grid"), "shader");
+    // What Safari does to a page in the background: it takes the graphics context away.
+    await page.evaluate(() => document.querySelector("canvas.fx-grid").getContext("webgl2").getExtension("WEBGL_lose_context").loseContext());
+    await page.waitForSelector('#game .stage[data-grid="still"]');
+    await guess(page, r2, r2.breaks[0]);
+    assert.equal(await outcome(page), "broke-it");
+    assert.equal(await score(page), 300);
+    assert.deepEqual(page.errors, []);
+  }));
+
+test("canvases are hidden from screen readers and from the pointer", () =>
+  withGame({ deviceScaleFactor: 3 }, async (page) => {
+    for (const name of ["fx-grid", "fx-over"]) {
+      const canvas = await page.$eval(`#game .stage > canvas.${name}`, (el) => ({
+        hidden: el.getAttribute("aria-hidden"),
+        pointer: getComputedStyle(el).pointerEvents,
+        width: el.width,
+        shown: el.clientWidth,
+      }));
+      assert.equal(canvas.hidden, "true", `${name} is hidden from screen readers`);
+      assert.equal(canvas.pointer, "none", `${name} takes no clicks`);
+      assert.ok(canvas.shown > 0 && canvas.width > canvas.shown, `${name} is drawn sharper than one dot per pixel`);
+      assert.ok(canvas.width <= 2 * canvas.shown + 1, `${name} is at most twice as fine as the page (${canvas.width} for ${canvas.shown})`);
+    }
+    assert.equal(await page.$$eval("#game > *", (all) => all.length), 1, "the stage is still the game's only child");
+    assert.ok(await tidy(page));
   }));

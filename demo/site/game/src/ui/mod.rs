@@ -19,7 +19,8 @@ use wasm_bindgen::prelude::*;
 use web_sys::HtmlElement;
 
 use crate::api;
-use crate::rules::Bet;
+use crate::fx::{self, Fx, sim::Burst};
+use crate::rules::{Bet, stars};
 use crate::state::{Game, Round, Screen, restore, save};
 
 /// This game, in session storage.
@@ -143,15 +144,23 @@ impl Store {
     pub fn show(&self, selector: impl Into<String>) {
         self.quiet_until.set_value(now() + QUIET_MS);
         let selector = format!("#game {}", selector.into());
-        // Leptos draws a change in a microtask that is already waiting, so a microtask asked
-        // for now runs after it: with the change on the page, and before the browser takes the
-        // next key or tap. A timer would be too late: a Tab pressed before it fired would move
-        // the focus, and then lose it again.
-        spawn_local(async move {
-            let _ = wasm_bindgen_futures::JsFuture::from(js_sys::Promise::resolve(&JsValue::UNDEFINED)).await;
+        self.drawn(move || {
             if let Ok(Some(found)) = document().query_selector(&selector) {
                 let _ = found.unchecked_into::<HtmlElement>().focus();
             }
+        });
+    }
+
+    /// Runs `then` as soon as the change just made to the game is on the page.
+    ///
+    /// Leptos draws a change in a microtask that is already waiting, so a microtask asked for
+    /// now runs after it: with the change on the page, and before the browser takes the next
+    /// key or tap. A timer would be too late for moving the focus: a Tab pressed before it
+    /// fired would move the focus, and then lose it again.
+    pub fn drawn(&self, then: impl FnOnce() + 'static) {
+        spawn_local(async move {
+            let _ = wasm_bindgen_futures::JsFuture::from(js_sys::Promise::resolve(&JsValue::UNDEFINED)).await;
+            then();
         });
     }
 
@@ -166,8 +175,18 @@ impl Store {
     pub fn next(&self) {
         let last = self.game.with_untracked(|g| g.index + 1 >= self.len());
         if last {
-            self.keep_best(self.game.with_untracked(|g| g.score));
+            let score = self.game.with_untracked(|g| g.score);
+            // Confetti, once, for the top rank or a new best score.
+            let cheer = stars(score) == 5 || score > self.best.get_untracked();
+            self.keep_best(score);
             self.update(|g| g.screen = Screen::End);
+            if cheer {
+                self.drawn(|| {
+                    if let Ok(Some(badge)) = document().query_selector("#game .badge") {
+                        fx::with(|fx| fx.burst(Burst::Confetti, &badge));
+                    }
+                });
+            }
             return self.show("h2");
         }
         self.update(|g| {
@@ -309,6 +328,10 @@ pub fn run() {
         view! { <App /> }
     })
     .forget();
+    // The effects are decoration on the stage that Leptos has just drawn.
+    if let Ok(Some(stage)) = page.query_selector("#game > .stage") {
+        Fx::start(stage.unchecked_ref());
+    }
     // Start a checker while the player reads the rules, so that the first answer is quick.
     spawn_local(api::warm());
 }
