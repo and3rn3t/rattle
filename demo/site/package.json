@@ -8,7 +8,8 @@
     "diagram": "./render-diagram.sh",
     "test": "./container/test.sh",
     "deploy": "cf deploy",
-    "test:unit": "node --test test/*.test.mjs"
+    "test:unit": "node --test test/*.test.mjs",
+    "test:e2e": "./test/e2e/run.sh"
   },
   "dependencies": {
     "marked": "^17.0.0",
@@ -17,6 +18,7 @@
   "devDependencies": {
     "@cloudflare/vite-plugin": "^2.2.0",
     "cf": "^1.2.0",
+    "playwright": "1.63.0",
     "vite": "^8.4.4"
   }
 }

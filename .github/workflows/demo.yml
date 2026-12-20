@@ -4,9 +4,10 @@
 # rattle compiler, which takes hours to build, so it is skipped here.
 #
 # It also builds the demo website (demo/site) from the tour's real output, with the Worker
-# and the checker container behind the playground and the game, and tests them. On a push to
-# main, it deploys the site to Cloudflare if the repository has a CLOUDFLARE_API_TOKEN secret,
-# and skips that step otherwise. demo/site/README.md says how to make the token.
+# and the checker container behind the playground and the game, tests them, and plays the
+# game in a browser against the checker. On a push to main, it deploys the site to Cloudflare
+# if the repository has a CLOUDFLARE_API_TOKEN secret, and skips that step otherwise.
+# demo/site/README.md says how to make the token.
 name: Demo
 
 on:
@@ -78,6 +79,14 @@ jobs:
       - name: Game unit tests
         working-directory: demo/site
         run: npm run test:unit
+
+      # The version of Playwright in package-lock.json decides which Chromium this installs.
+      - name: Install a browser for the game's test
+        working-directory: demo/site
+        run: npx playwright install --with-deps chromium
+
+      - name: Play the game in a browser
+        run: demo/site/test/e2e/run.sh
 
       - name: Build the Worker
         working-directory: demo/site
