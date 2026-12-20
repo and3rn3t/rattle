@@ -52,6 +52,16 @@ Proof or Bust (`/game`) is ten rounds. Each round is one AnTT file in [`../game/
 | The page | [`game/`](game/), loaded by [`game-boot.js`](game-boot.js) | Shows a round, sends `{round, guess}` to `/api/play`, and keeps the score. It is written in Rust with [Leptos](https://leptos.dev) and compiled to WebAssembly. The page holds each round's story, code and claim, and nothing about its answer: the build stops if an answer gets into the page or the compiled game. The scoring rules are in [`game/src/rules.rs`](game/src/rules.rs), tested with `cargo test`. |
 | The referee | [`../game/play.py`](../game/play.py), used by [`container/server.py`](container/server.py) | Runs AnTT on the round's file. If AnTT proves `claim`, the claim always holds. If it refuses, the claim breaks, and AnTT prints numbers that break it. A guess is added to the file as one more theorem, which says `ok` is false for those numbers, so AnTT accepts it exactly when the guess breaks the claim. |
 
+So the game never states an answer of its own. The "why" under a result is the one hand-written part, and [`../game/check.sh`](../game/check.sh) keeps it honest: it runs every round through AnTT and fails unless AnTT's verdict matches `holds`, every guess listed under `breaks` breaks the claim, none under `safe` does, and AnTT prints a value for every input when it refuses.
+
+To add or change a round:
+
+1. Read [`skills/antt/SKILL.md`](../../skills/antt/SKILL.md), then write `../game/rounds/ID.antt` like the others: an `abbrev ok` that returns a `Bool`, and a `claim` proved by `grind`.
+2. Add its entry to `rounds.json`: the texts a player sees, the inputs in the order `ok` takes them, `holds`, some `breaks` and `safe` guesses, and a `why` of at most two sentences.
+3. Run `demo/game/check.sh --round ID`, then `demo/game/check.sh` for all of them.
+
+The game's scores assume ten rounds, so change the ranks in `game/src/rules.rs` if the number of rounds changes. The browser test names the scores of whole games, so change those when a round is added or its answer changes.
+
 ### How the game is built
 
 The game is one Rust crate, [`game/`](game/). [`game/build.sh`](game/build.sh) compiles it to WebAssembly with the Rust version that [`game/rust-toolchain.toml`](game/rust-toolchain.toml) names, makes the JavaScript that loads it with `wasm-bindgen` (which it downloads once, into `game/.tools/`, and checks against a known checksum), and shrinks the result with `wasm-opt`. `build.sh` runs it, then copies the game to `public/arcade/`.
@@ -87,16 +97,11 @@ The tests use an iPhone's screen size and touch, and WebKit on Linux. They canno
 - With Reduce Motion on (Settings, Accessibility, Motion), nothing moves and every word is still there.
 - In Low Power Mode the grid still drifts: 30 frames a second is not a slow device. After the phone has been locked for a while, the round can still be finished.
 - "Share result" on the end screen opens the share sheet, and closing the sheet changes nothing.
+- A button looks pressed while a finger is on it.
+- After "I can break it", the first field is ready to type in. If the number keys do not come up by themselves, one tap on the field brings them.
+- With VoiceOver on, the score line is read once ("Score 100"), also while the number counts up.
 
-So the game never states an answer of its own. The "why" under a result is the one hand-written part, and [`../game/check.sh`](../game/check.sh) keeps it honest: it runs every round through AnTT and fails unless AnTT's verdict matches `holds`, every guess listed under `breaks` breaks the claim, none under `safe` does, and AnTT prints a value for every input when it refuses.
-
-To add or change a round:
-
-1. Read [`skills/antt/SKILL.md`](../../skills/antt/SKILL.md), then write `../game/rounds/ID.antt` like the others: an `abbrev ok` that returns a `Bool`, and a `claim` proved by `grind`.
-2. Add its entry to `rounds.json`: the texts a player sees, the inputs in the order `ok` takes them, `holds`, some `breaks` and `safe` guesses, and a `why` of at most two sentences.
-3. Run `demo/game/check.sh --round ID`, then `demo/game/check.sh` for all of them.
-
-The game's scores assume ten rounds, so change the ranks in `game/src/rules.rs` if the number of rounds changes. The browser test names the scores of whole games, so change those when a round is added or its answer changes.
+And once in Safari on a Mac: the stage's text is as large there as in another browser. Only a touch device takes its text size from the system.
 
 ## Deploying it
 

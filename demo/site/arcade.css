@@ -47,23 +47,28 @@
 }
 
 /* On an iPhone or iPad the stage's text is the system's "body" text, which follows the text
-   size the owner chose in Settings (Dynamic Type). */
-@supports (font: -apple-system-body) {
+   size the owner chose in Settings (Dynamic Type). Safari on a Mac knows that font too, but
+   there it is 13 px, so the rule asks for a touch device as well. */
+@supports (font: -apple-system-body) and (-webkit-touch-callout: none) {
   .game .stage { font: -apple-system-body; line-height: 1.6; }
 }
 
-/* The glowing border: a ring of gradient, cut out of a layer the size of the stage. */
-.game .stage::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  padding: 2px;
-  border-radius: inherit;
-  background: conic-gradient(from var(--angle), var(--cyan), var(--violet), var(--pink), var(--cyan));
-  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  pointer-events: none;
+/* The glowing border: a ring of gradient, cut out of a layer the size of the stage. A browser
+   that cannot cut it out (Safari before 15.4) would show the whole layer, over the game, so
+   there the stage has no glowing border. */
+@supports (mask-composite: exclude) {
+  .game .stage::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    padding: 2px;
+    border-radius: inherit;
+    background: conic-gradient(from var(--angle), var(--cyan), var(--violet), var(--pink), var(--cyan));
+    -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    pointer-events: none;
+  }
 }
 
 /* The effects layer, drawn by the game (game/src/fx): a grid behind what the player reads,
@@ -87,8 +92,12 @@
   border-radius: 12px;
   background: var(--panel);
 }
-.game .stage > .loading, .game .stage > #game-failed {
+.game .stage > .loading, .game .stage > #game-failed, .game .stage > noscript > p {
   position: relative; z-index: 1; margin: 0; padding: 1.5rem 1.1rem; border-radius: 12px; background: var(--panel);
+}
+/* With scripts off nothing is loading: the stage says what the game needs instead. */
+@media (scripting: none) {
+  .game .stage > .loading { display: none; }
 }
 
 .game .stage :is(h2, .status, .label, .total, .rank, button) { font-family: var(--mono); }
@@ -136,6 +145,8 @@
 .game .round-head h2 { min-width: 0; overflow-wrap: anywhere; }
 .game .picture { flex: none; width: 3rem; height: 3rem; color: var(--cyan); filter: drop-shadow(0 0 8px rgb(34 211 238 / 0.8)); }
 .game .picture svg { display: block; width: 100%; height: 100%; }
+/* The site sets code in rem; on the stage it follows the stage's text size, as all else does. */
+.game .stage pre { font-size: 0.8em; }
 .game .stage pre.code {
   margin: 0.8rem 0; padding: 0.8rem 0.9rem; border: 1px solid #1e2450; border-radius: 10px;
   background: var(--code-bg); color: var(--code-fg); white-space: pre-wrap; overflow-wrap: anywhere;
@@ -329,6 +340,8 @@
   .game #game-score { transition: --score 0.5s ease-out; counter-reset: score var(--score); }
   .game #game-score .n { position: relative; color: transparent; }
   .game #game-score .n::after { content: counter(score); position: absolute; left: 0; top: 50%; translate: 0 -50%; color: var(--text); }
+  /* The same, with nothing to read out: a screen reader has the real number already. */
+  .game #game-score .n::after { content: counter(score) / ""; }
 
   /* A verdict lands: the stamp thumps down like a spring, the crack draws itself, the shield
      pops, the strip's steps arrive one after another, and the number line fills or stops.
@@ -343,7 +356,14 @@
   @keyframes split { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
   .game .shield { animation: pop 0.4s 0.1s both; }
   .game .shake { animation: shake 0.4s; }
+  /* A second miss shakes the same fields again. An animation starts over only when its name
+     changes, so every other miss uses the same shake under a second name. */
+  .game .shake.again { animation-name: shake-again; }
   @keyframes shake {
+    20% { transform: translateX(-7px); } 40% { transform: translateX(6px); }
+    60% { transform: translateX(-4px); } 80% { transform: translateX(3px); }
+  }
+  @keyframes shake-again {
     20% { transform: translateX(-7px); } 40% { transform: translateX(6px); }
     60% { transform: translateX(-4px); } 80% { transform: translateX(3px); }
   }

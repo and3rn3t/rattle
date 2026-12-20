@@ -336,8 +336,9 @@ fn GuessForm(round: RoundData) -> impl IntoView {
     view! {
         <form class="guess" novalidate on:submit=submit>
             <p>"Type numbers that break the claim:"</p>
-            // The fields are drawn again after each try, so that a miss can shake them.
-            {move || view! { <div class="fields" class:shake={tries.get() > 0}>{fields()}</div> }}
+            // A miss shakes the fields. They are the same element from one try to the next, so
+            // every other miss adds "again", which starts the shake over (see arcade.css).
+            {move || view! { <div class="fields" class:shake={tries.get() > 0} class:again={tries.get() > 0 && tries.get() % 2 == 0}>{fields()}</div> }}
             <p class="actions">
                 <button type="submit" class="primary" data-action="check" disabled=move || store.busy()>"Check it"</button>
                 {move || (tries.get() == 0).then(|| view! { <Act action="change-bet" label="Change my bet" on_press=change_bet /> })}

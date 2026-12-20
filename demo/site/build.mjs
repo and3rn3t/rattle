@@ -264,8 +264,7 @@ const gameFiles = ["arcade_bg.wasm", "arcade.js"];
 function game() {
   const shown = gameRounds().map(({ id, picture, title, story, code, claim, inputs }) => ({ id, picture, title, story, code, claim, inputs }));
   const json = JSON.stringify(shown).replace(/</g, "\\u003c");
-  return oneLine(`<div class="game" id="game"><div class="stage"><p class="loading">Loading the game…</p></div></div>
-<noscript><p>The game needs JavaScript.</p></noscript>
+  return oneLine(`<div class="game" id="game"><div class="stage"><p class="loading">Loading the game…</p><noscript><p>The game needs JavaScript.</p></noscript></div></div>
 <script type="application/json" id="game-data">${json}</script>
 <script type="module" src="/game-boot.js"></script>
 ${builtPanel(gameSize(gamePkg))}`);

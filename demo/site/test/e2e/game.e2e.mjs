@@ -553,6 +553,10 @@ test("each outcome has its stamp, its mark and its strip", async () => {
     await toRoundTwo(page);
     await act(page, "bet-break");
     // A miss: the round goes on, so there is no stamp and no mark, and the verdict waits.
+    await page.evaluate(() => {
+      window.shakes = 0; // how many times the fields have started to shake
+      document.addEventListener("animationstart", (e) => e.target.matches?.("#game .fields") && (window.shakes += 1));
+    });
     await guess(page, r2, r2.safe[0]);
     assert.equal(await outcome(page), "miss");
     assert.ok(!(await page.$("#game .stamp")) && !(await page.$("#game .claim[data-mark]")), "a miss has no stamp and no mark");
@@ -563,12 +567,85 @@ test("each outcome has its stamp, its mark and its strip", async () => {
     assert.ok(await page.$eval("#game .fields", (el) => el.classList.contains("shake")), "a miss shakes the fields");
     assert.ok((await text(page, "#game-outcome")).includes("2 tries left"), "the miss line is as before");
     assert.ok(await tidy(page));
-    for (const tries of ["2", "3"]) {
-      await guess(page, r2, r2.safe[0]);
-      await page.waitForFunction((t) => document.querySelector("#game-outcome")?.dataset.tries === t, tries);
-    }
+    assert.equal(await page.evaluate(() => window.shakes), 1, "the first miss shakes the fields once");
+    await guess(page, r2, r2.safe[0]);
+    await page.waitForFunction(() => document.querySelector("#game-outcome")?.dataset.tries === "2");
+    await page.waitForFunction(() => window.shakes === 2, null, { timeout: 2000 }).catch(() => {});
+    assert.equal(await page.evaluate(() => window.shakes), 2, "the second miss shakes them again");
+    await guess(page, r2, r2.safe[0]);
+    await page.waitForFunction(() => document.querySelector("#game-outcome")?.dataset.tries === "3");
     await tellsItsStory(page, "out-of-tries");
   });
+});
+
+/** What a screen reader is given for an element: the texts in the browser's accessibility tree. */
+async function spoken(page, selector) {
+  const cdp = await page.context().newCDPSession(page);
+  const { root } = await cdp.send("DOM.getDocument");
+  const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector });
+  const { node } = await cdp.send("DOM.describeNode", { nodeId });
+  const { nodes } = await cdp.send("Accessibility.getFullAXTree");
+  await cdp.detach();
+  const byId = new Map(nodes.map((n) => [n.nodeId, n]));
+  const texts = [];
+  const walk = (n) => {
+    if (n.role?.value === "StaticText") return texts.push(n.name.value);
+    for (const id of n.childIds ?? []) walk(byId.get(id));
+  };
+  walk(nodes.find((n) => n.backendDOMNodeId === node.backendNodeId));
+  return texts.join("").replace(/\s+/g, " ").trim();
+}
+
+test("a screen reader is given the score once, while it counts up too", () =>
+  withGame({}, async (page) => {
+    await act(page, "start");
+    await act(page, "bet-true");
+    assert.equal(await outcome(page), "proved");
+    // The counting number is drawn over the real one; only the real one is to be read out.
+    assert.equal(await page.$eval("#game-score .n", (el) => getComputedStyle(el, "::after").content !== "none"), true, "the counter is drawn");
+    assert.equal(await spoken(page, "#game-score"), "Score 100", "the points just won are decoration: the result line says them");
+  }));
+
+/** Doubles the stage's own text size, as the text size in an iPhone's Settings changes it
+ *  (the page's size stays), and returns the texts on the stage that did not follow. */
+const textThatStays = (page) =>
+  page.evaluate(() => {
+    const stage = document.querySelector("#game .stage");
+    const texts = [...stage.querySelectorAll("*")].filter(
+      (el) => !el.closest("svg, canvas") && el.getClientRects().length && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()),
+    );
+    const size = (el) => parseFloat(getComputedStyle(el).fontSize);
+    const before = texts.map(size);
+    stage.style.fontSize = `${2 * size(stage)}px`;
+    const stays = texts.filter((el, i) => size(el) < 1.9 * before[i]).map((el) => `${el.tagName.toLowerCase()}.${el.className}: ${el.textContent.trim().slice(0, 30)}`);
+    stage.style.fontSize = "";
+    return stays;
+  });
+
+test("every text on the stage follows the stage's text size", () =>
+  withGame({}, async (page) => {
+    assert.deepEqual(await textThatStays(page), [], "on the rules card");
+    await toRoundTwo(page);
+    await act(page, "bet-break");
+    assert.deepEqual(await textThatStays(page), [], "on a round with fields");
+    await guess(page, rounds[1], rounds[1].breaks[0]);
+    assert.equal(await outcome(page), "broke-it");
+    await page.click("#game details summary");
+    await page.waitForSelector("#game details[open] pre");
+    assert.deepEqual(await textThatStays(page), [], "on a result with its AnTT file open");
+  }));
+
+test("without scripts the stage says what the game needs, and does not say it is loading", async () => {
+  const page = await browser.newPage({ javaScriptEnabled: false });
+  try {
+    await page.goto(`${BASE}/game`);
+    assert.ok(await page.isVisible("#game .stage noscript p"), "the stage says what is missing");
+    assert.ok((await text(page, "#game .stage noscript p")).includes("The game needs JavaScript"));
+    assert.ok(!(await page.isVisible("#game .loading")), "and does not say that the game is loading");
+    assert.ok(await page.isVisible("#game-built"), "the panel about how the game is built is still there");
+  } finally {
+    await page.close();
+  }
 });
 
 test("with reduced motion the same words are there and nothing moves", () =>

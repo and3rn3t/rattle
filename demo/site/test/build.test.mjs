@@ -50,3 +50,28 @@ test("the built panel states the measured size", () => {
   assert.ok(panel.includes('<input type="checkbox" role="switch" id="fx-readout-switch">'), "the readout's switch");
   checkNoSpoilers(panel, "the built panel");
 });
+
+// Chromium, which the browser test runs in, takes none of these paths, so they are pinned here.
+test("rules that only some versions of Safari understand are guarded", () => {
+  const css = fs.readFileSync(path.join(site, "arcade.css"), "utf8");
+  // On a Mac, Safari knows -apple-system-body too, and there it is 13 px: the stage's text
+  // would shrink. Only a touch device (-webkit-touch-callout) takes the system's text size.
+  const body = css.match(/@supports[^{]*-apple-system-body[^{]*\{/g) ?? [];
+  assert.ok(body.length > 0, "the stage follows Dynamic Type somewhere");
+  for (const rule of body) assert.match(rule, /and \(-webkit-touch-callout: none\)/, rule);
+  // Safari 15.0 to 15.3 does not know "exclude" in a mask. Without the mask, the border's
+  // gradient would cover the whole stage, so the border is drawn only where the mask works.
+  const border = css.match(/@supports \(mask-composite: exclude\) \{\s*\.game \.stage::before \{[^}]*\}/);
+  assert.ok(border, "the border is inside @supports (mask-composite: exclude)");
+  assert.match(border[0], /mask:/);
+  assert.equal(css.match(/mask:/g).length, 2, "and no mask is declared outside it (the prefixed one and the plain one)");
+});
+
+test("the boot script parses in a browser without top-level await", () => {
+  const boot = fs.readFileSync(path.join(site, "game-boot.js"), "utf8");
+  // Such a browser reads "await" outside a function as a mistake and runs none of the file,
+  // so its message for a game that cannot start would never show. A function's body is read
+  // by the same rule.
+  assert.doesNotThrow(() => new Function(boot));
+  assert.match(boot, /game-failed/);
+});
