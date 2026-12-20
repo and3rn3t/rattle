@@ -1,0 +1,21 @@
+{
+  "name": "rattle-demo",
+  "private": true,
+  "type": "module",
+  "description": "A website for the demo kit, with a playground that runs AnTT in Cloudflare Containers",
+  "scripts": {
+    "build": "./build.sh",
+    "diagram": "./render-diagram.sh",
+    "test": "./container/test.sh",
+    "deploy": "cf deploy"
+  },
+  "dependencies": {
+    "marked": "^17.0.0",
+    "marked-gfm-heading-id": "^4.1.0"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.2.0",
+    "cf": "^1.2.0",
+    "vite": "^8.4.4"
+  }
+}

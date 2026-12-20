@@ -1,6 +1,6 @@
 # AnTT exercises
 
-Five short exercises in AnTT, the language of Rattle's contracts and proofs. They need only AnTT, which [`demo/setup.sh`](../setup.sh) builds in about 15 minutes, so they run almost anywhere, including a Claude Code cloud session.
+Five short exercises in AnTT, the language of Rattle's contracts and proofs. They need only AnTT, which [`demo/setup.sh`](../setup.sh) builds in about 15 minutes, so they run almost anywhere, including a Claude Code cloud session. To try them without installing anything, use the website's [playground](https://rattle.andernet.dev/playground), which runs the same AnTT.
 
 ```sh
 demo/exercises/check.sh      # which exercises are solved
