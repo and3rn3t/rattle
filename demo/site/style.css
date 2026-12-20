@@ -1,0 +1,127 @@
+/* The demo website. Light and dark follow the reader's system setting. */
+:root {
+  --bg: #fbfaf7;
+  --fg: #1d1d1f;
+  --muted: #5b5b66;
+  --line: #e2e0da;
+  --accent: #b45309;
+  --link: #1d4ed8;
+  --code-bg: #f1efe9;
+  --term-bg: #16171d;
+  --term-fg: #d9dae0;
+  --card: #ffffff;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #131418;
+    --fg: #e6e6ea;
+    --muted: #a1a1ad;
+    --line: #2c2e36;
+    --accent: #f59e0b;
+    --link: #8ab4ff;
+    --code-bg: #1c1e24;
+    --term-bg: #0c0d10;
+    --card: #1a1c22;
+  }
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+a { color: var(--link); text-underline-offset: 2px; }
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 1.5rem;
+  padding: 1rem clamp(1rem, 4vw, 3rem);
+  border-bottom: 1px solid var(--line);
+}
+header .site { font-weight: 700; color: var(--fg); text-decoration: none; }
+header .site::before { content: "◆ "; color: var(--accent); }
+nav { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; font-size: 0.95rem; }
+nav a { color: var(--muted); text-decoration: none; }
+nav a:hover { color: var(--fg); }
+nav a[aria-current="page"] { color: var(--fg); font-weight: 600; }
+
+main {
+  max-width: 52rem;
+  margin: 0 auto;
+  padding: 1.5rem clamp(1rem, 4vw, 2rem) 3rem;
+}
+h1 { font-size: 2.1rem; line-height: 1.2; margin: 1rem 0 1.25rem; }
+h2 { font-size: 1.45rem; margin-top: 2.5rem; padding-top: 0.5rem; border-top: 1px solid var(--line); }
+h3 { font-size: 1.15rem; margin-top: 2rem; }
+h2 + h3 { margin-top: 1rem; }
+
+code { font: 0.88em/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+:not(pre) > code { background: var(--code-bg); padding: 0.1em 0.3em; border-radius: 4px; }
+pre {
+  overflow-x: auto;
+  padding: 0.9rem 1rem;
+  border-radius: 8px;
+  font: 0.85rem/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+pre.code { background: var(--code-bg); }
+pre code { font: inherit; }
+.comment { color: var(--muted); font-style: italic; }
+
+pre.terminal { background: var(--term-bg); color: var(--term-fg); white-space: pre-wrap; overflow-wrap: anywhere; }
+pre.terminal .b { font-weight: 700; color: #fff; }
+pre.terminal .dim { color: #8b8d98; }
+pre.terminal .cyan { color: #67e8f9; }
+
+figure { margin: 1.5rem 0; }
+figure.file figcaption { font-size: 0.85rem; margin-bottom: 0.25rem; }
+figure.file pre { margin: 0; }
+figure.diagram {
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 1rem;
+}
+figure.diagram svg { display: block; margin: 0 auto; height: auto; }
+figure.diagram a:hover rect.label-container,
+figure.diagram a:focus rect.label-container { stroke-width: 3px !important; }
+figure.diagram figcaption { color: #5b5b66; font-size: 0.85rem; text-align: center; margin-top: 0.5rem; }
+
+table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: 0.95rem; display: block; overflow-x: auto; }
+th, td { border: 1px solid var(--line); padding: 0.45rem 0.65rem; text-align: left; vertical-align: top; }
+th { background: var(--code-bg); }
+tr:target { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+tr[id] td:first-child { white-space: nowrap; }
+
+details { margin: 0.75rem 0; }
+summary { cursor: pointer; color: var(--link); }
+.exercise { margin-bottom: 2rem; }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem; margin: 1.5rem 0; }
+.cards p { display: contents; }
+.card {
+  display: block;
+  padding: 1rem 1.1rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--fg);
+  text-decoration: none;
+  font-size: 0.95rem;
+}
+.card strong { display: block; font-size: 1.05rem; margin-bottom: 0.3rem; color: var(--link); }
+.card:hover { border-color: var(--accent); }
+
+footer {
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.85rem;
+  padding: 1rem clamp(1rem, 4vw, 3rem) 2rem;
+}
+footer p { max-width: 52rem; margin: 0 auto; }
+footer a { color: inherit; }

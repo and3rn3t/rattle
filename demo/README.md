@@ -9,7 +9,7 @@ demo/exercises/check.sh  # five short AnTT exercises to solve yourself, with hin
 demo/setup.sh --full     # also gets the rattle compiler: a prebuilt one if published, else a 4 to 6 hour bootstrap
 ```
 
-New to Rattle? [How Rattle works](HOW_IT_WORKS.md) has a diagram of how a program becomes a verified executable, and of which parts you have to trust. [The glossary](GLOSSARY.md) explains the terms in plain words.
+New to Rattle? [How Rattle works](HOW_IT_WORKS.md) has a diagram of how a program becomes a verified executable, and of which parts you have to trust. [The glossary](GLOSSARY.md) explains the terms in plain words. These pages, with the tour's output, are also a website: <https://rattle.andernet.dev>, made by [`site/`](site/README.md).
 
 ## Which machine to use
 
