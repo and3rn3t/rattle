@@ -46,6 +46,7 @@ const github = `https://github.com/${repo}`;
 const pages = [
   // The site's own pages link as if they were in demo/, like the others.
   { src: "demo/site/pages/index.md", links: "demo/index.md", out: "index", nav: "Home" },
+  { src: "demo/site/pages/game.md", links: "demo/game.md", out: "game", nav: "Play" },
   { src: "demo/site/pages/tour.md", links: "demo/tour.md", out: "tour", nav: "Watch it run" },
   { src: "demo/HOW_IT_WORKS.md", out: "how-it-works", nav: "How it works" },
   {
@@ -244,6 +245,29 @@ function playground() {
 <script src="/playground.js" defer></script>`);
 }
 
+// --- The game ------------------------------------------------------------------------------
+
+const gameRounds = () => JSON.parse(fs.readFileSync(path.join(root, "demo/game/rounds.json"), "utf8"));
+
+// The game's container, and what game.js shows of each round before the referee answers. The
+// answers, the explanations and the AnTT files stay on the server (/api/play sends them).
+function game() {
+  const shown = gameRounds().map(({ id, title, story, code, claim, inputs }) => ({ id, title, story, code, claim, inputs }));
+  const json = JSON.stringify(shown).replace(/</g, "\\u003c");
+  return oneLine(`<div class="game" id="game"></div>
+<noscript><p>The game needs JavaScript.</p></noscript>
+<script type="application/json" id="game-data">${json}</script>
+<script type="module" src="/game.js"></script>`);
+}
+
+// Stops the build if the game's page gives an answer away.
+function checkNoSpoilers(html) {
+  for (const r of gameRounds()) {
+    if (html.includes(r.why) || html.includes(escapeHtml(r.why))) die(`game.html contains the explanation of ${r.id}`);
+  }
+  if (html.includes("claim :") || html.includes('"holds"') || html.includes('"breaks"')) die("game.html contains a round's answers");
+}
+
 // --- Pages ---------------------------------------------------------------------------------
 
 function slug(s) {
@@ -277,6 +301,7 @@ function render(page, tour) {
   );
 
   md = md.replace(/^\{\{playground\}\}$/gm, () => "\n" + playground() + "\n");
+  md = md.replace(/^\{\{game\}\}$/gm, () => "\n" + game() + "\n");
 
   const source = page.links || page.src;
   const marked = new Marked(gfmHeadingId());
@@ -345,14 +370,16 @@ function main() {
   fs.mkdirSync(out);
   for (const page of pages) {
     const { title, body } = render(page, tour);
-    fs.writeFileSync(path.join(out, `${page.out}.html`), layout(page, title, body));
+    const html = layout(page, title, body);
+    if (page.out === "game") checkNoSpoilers(html);
+    fs.writeFileSync(path.join(out, `${page.out}.html`), html);
   }
   const notFound = { src: "demo/site/404", out: "404", nav: "" };
   fs.writeFileSync(
     path.join(out, "404.html"),
     layout(notFound, "Not found", `<h1>Not found</h1>\n<p>There is no page here. Try <a href="/">the start</a>.</p>`),
   );
-  for (const f of ["style.css", "playground.js"]) fs.copyFileSync(path.join(here, f), path.join(out, f));
+  for (const f of ["style.css", "playground.js", "game.js", "game-core.js"]) fs.copyFileSync(path.join(here, f), path.join(out, f));
   console.log(`build.mjs: wrote ${pages.length + 1} pages to ${path.relative(process.cwd(), out) || "."}`);
 }
 

@@ -33,7 +33,7 @@
     "id": "r02_levelup",
     "title": "Level up",
     "story": "The game makes a promise: reach 100 XP and you are level 2.",
-    "code": "level(xp):\n  if 100 is less than xp: you are level 2\n  otherwise:              you are level 1",
+    "code": "level(xp):\n  if 100 is less than xp:\n    you are level 2\n  otherwise:\n    you are level 1",
     "claim": "With 100 XP or more, you are level 2.",
     "inputs": [
       {
@@ -103,7 +103,7 @@
     "id": "r04_highscore",
     "title": "High score",
     "story": "After each run, the game keeps the better of your old best and your latest score.",
-    "code": "best(old, latest):\n  if old is at most latest: keep latest\n  otherwise:                keep old",
+    "code": "best(old, latest):\n  if old is at most latest:\n    keep latest\n  otherwise:\n    keep old",
     "claim": "The score it keeps is never lower than old, and never lower than latest.",
     "inputs": [
       {
@@ -202,7 +202,7 @@
     "id": "r07_potion",
     "title": "Health potion",
     "story": "A potion restores 20 health, but never takes you above your maximum health.",
-    "code": "drink(health, most):\n  if health + 20 is at most most: you have health + 20\n  otherwise:                      you have most",
+    "code": "drink(health, most):\n  if health + 20 is at most most:\n    you have health + 20\n  otherwise:\n    you have most",
     "claim": "Drinking a potion never lowers your health.",
     "inputs": [
       {
@@ -282,7 +282,7 @@
     "id": "r09_speed",
     "title": "Speed limit",
     "story": "A racing game keeps your speed between the track's slowest and fastest allowed speeds.",
-    "code": "limit(slowest, fastest, speed):\n  if speed is less than slowest: go slowest\n  otherwise, if fastest is less than speed: go fastest\n  otherwise: go speed",
+    "code": "limit(slowest, fastest, speed):\n  if speed is less than slowest:\n    go slowest\n  or if fastest is less than speed:\n    go fastest\n  otherwise:\n    go speed",
     "claim": "The speed you get is at least slowest and at most fastest.",
     "inputs": [
       {

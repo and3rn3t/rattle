@@ -7,6 +7,7 @@ import { DurableObject } from "cloudflare:workers";
 interface Env {
   CHECKER: DurableObjectNamespace<Checker>;
   CHECKS: RateLimit;
+  PLAYS: RateLimit;
 }
 
 // Containers in the pool. Each runs two checks at a time and queues the rest briefly.
@@ -76,7 +77,8 @@ export default {
     if (request.method !== "POST") return json(405, { error: "Use POST." });
 
     const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
-    const { success } = await env.CHECKS.limit({ key: `${route}:${ip}` });
+    const limiter = route === "/play" ? env.PLAYS : env.CHECKS;
+    const { success } = await limiter.limit({ key: `${route}:${ip}` });
     if (!success) return json(429, { error: "That is a lot of checks in a minute. Wait a moment and try again." });
 
     let body: string | undefined;
