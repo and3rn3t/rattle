@@ -924,7 +924,18 @@ const smallControls = (page) =>
       .filter(({ box }) => box.width < 43.99 || box.height < 43.99)
       .map(({ el, box }) => `${el.dataset.action || el.id || el.tagName.toLowerCase()}: ${Math.round(box.width)} by ${Math.round(box.height)}`),
   );
+/** Waits for what moves once to come to rest: a verdict's stamp lands 2.6 times its size. */
+const stillness = (page) =>
+  page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity)
+        .map((a) => a.finished.catch(() => {})),
+    ),
+  );
 const fits = async (page, where) => {
+  await stillness(page);
   assert.deepEqual(await smallControls(page), [], `every control is at least 44 by 44 ${where}`);
   assert.ok(await noSidewaysScroll(page), `nothing scrolls sideways ${where}`);
   // The stage clips what sticks out of it, so content that is too wide does not scroll the
