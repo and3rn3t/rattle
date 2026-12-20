@@ -7,9 +7,11 @@ use leptos::prelude::*;
 use leptos::task::spawn_local;
 use serde_json::Value;
 
+use super::drawings::Flame;
 use super::{Act, RoundData, Store};
 use crate::api::{self, Claim, Failure};
-use crate::rules::{Bet, TRIES, parse_guess, score_round};
+use crate::art::picture;
+use crate::rules::{Bet, TRIES, describe_track, flame_size, parse_guess, score_round, track_states};
 use crate::state::RoundResult;
 use crate::story::{Outcome, Tone, outcome, story};
 
@@ -32,12 +34,29 @@ pub fn RoundScreen() -> impl IntoView {
             (None, _) => Phase::Betting,
         })
     });
+    // The round whose texts are showing. It follows the game's round through a view
+    // transition, so it can be a frame behind; nothing can be pressed in that frame, because
+    // the quiet time after a change of round has started.
+    let showing = RwSignal::new(index.get_untracked());
+    Effect::new(move |_| {
+        let now = index.get();
+        if now != showing.get_untracked() {
+            store.morph(move || {
+                showing.set(now);
+                store.show("#game-title"); // the title that was focused has just been replaced
+            });
+        }
+    });
     view! {
-        <StatusBar />
+        <Hud />
         {move || {
-            let round = store.round_at(index.get());
+            let round = store.round_at(showing.get());
             view! {
-                <h2 tabindex="-1" id="game-title">{round.title.clone()}</h2>
+                <div class="round-head">
+                    // The drawings in art/ are the only markup the game sets as markup.
+                    <span class="picture" aria-hidden="true" data-picture=round.picture.clone() inner_html=picture(&round.picture).unwrap_or_default()></span>
+                    <h2 tabindex="-1" id="game-title">{round.title.clone()}</h2>
+                </div>
                 <p>{round.story.clone()}</p>
                 <pre class="code rule">{round.code.clone()}</pre>
                 <p class="claim"><span class="label">"The claim"</span>{round.claim.clone()}</p>
@@ -64,24 +83,50 @@ pub fn RoundScreen() -> impl IntoView {
     }
 }
 
-/// The line above a round: where the player is, and their score.
+/// What is above a round: the progress track, where the player is, and their score.
 #[component]
-fn StatusBar() -> impl IntoView {
+fn Hud() -> impl IntoView {
     let store = expect_context::<Store>();
     let rounds = store.len();
     let index = Memo::new(move |_| store.game.with(|g| g.index));
     let score = Memo::new(move |_| store.game.with(|g| g.score));
     let streak = Memo::new(move |_| store.game.with(|g| g.streak));
+    let squares = Memo::new(move |_| store.game.with(|g| g.squares.clone()));
+    // The points this round won, while its result is showing.
+    let gain = Memo::new(move |_| store.game.with(|g| g.round.result.as_ref().map(|r| r.points).filter(|points| *points > 0)));
     view! {
-        <p class="status">
-            <span id="game-round">{move || format!("Round {} of {rounds}", index.get() + 1)}</span>
-            <span id="game-score">{move || format!("Score {}", score.get())}</span>
-            <span>{move || format!("Streak {}", streak.get())}</span>
-            {move || {
-                let best = store.best.get();
-                (best > 0).then(|| view! { <span class="dim">{format!("Best {best}")}</span> })
-            }}
-        </p>
+        <div class="hud">
+            <div class="track" role="img" aria-label=move || describe_track(&squares.get(), index.get(), rounds)>
+                {move || {
+                    track_states(&squares.get(), index.get(), rounds)
+                        .into_iter()
+                        .map(|state| view! { <span class="bar" data-state=state></span> })
+                        .collect_view()
+                }}
+            </div>
+            <p class="status">
+                <span id="game-round">{move || format!("Round {} of {rounds}", index.get() + 1)}</span>
+                <span class="score">
+                    // The text is always the final score. Where motion is wanted, the style
+                    // sheet draws a count-up over it from `--score`.
+                    <span id="game-score" style=move || format!("--score: {}", score.get())>
+                        "Score "
+                        <span class="n">{move || score.get()}</span>
+                    </span>
+                    {move || gain.get().map(|points| view! { <span class="gain" aria-hidden="true">{format!("+{points}")}</span> })}
+                </span>
+                <span class="streak">
+                    {move || format!("Streak {}", streak.get())}
+                    {move || {
+                        flame_size(streak.get()).map(|size| view! { <span class="flame" aria-hidden="true" data-size=size><Flame /></span> })
+                    }}
+                </span>
+                {move || {
+                    let best = store.best.get();
+                    (best > 0).then(|| view! { <span class="dim">{format!("Best {best}")}</span> })
+                }}
+            </p>
+        </div>
     }
 }
 

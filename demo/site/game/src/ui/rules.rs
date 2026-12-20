@@ -2,6 +2,7 @@
 
 use leptos::prelude::*;
 
+use super::drawings::Hops;
 use super::{Act, Store};
 use crate::rules::TRIES;
 
@@ -22,6 +23,7 @@ pub fn Rules() -> impl IntoView {
                 <li>"Every number is a whole number, and the smallest is 0. There are no negative numbers."</li>
                 <li>"Taking away stops at 0. So 3 − 5 is 0, not −2."</li>
             </ul>
+            <Hops />
             <p>"Breaking a claim on your first try scores the most. Three right bets in a row start a streak bonus."</p>
             {(best > 0).then(|| view! { <p class="dim">{format!("Your best score so far: {best}.")}</p> })}
             <p><Act action="start" label="Start" class="primary" on_press=move || store.start() /></p>

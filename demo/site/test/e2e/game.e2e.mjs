@@ -344,3 +344,58 @@ test("a game that cannot be downloaded says so", async () => {
     await page.close();
   }
 });
+
+// --- The arcade stage ----------------------------------------------------------------------
+
+const bars = (page) => page.$$eval("#game .track .bar", (all) => all.map((bar) => bar.dataset.state));
+
+test("every round has its picture, and the track follows the game", () =>
+  withGame({}, async (page) => {
+    await act(page, "start");
+    for (const [n, round] of rounds.entries()) {
+      await page.waitForSelector(`#game .picture[data-picture="${round.picture}"]`); // the round's own picture, once it has morphed in
+      assert.equal(await page.getAttribute("#game .picture", "aria-hidden"), "true");
+      assert.ok(await page.$("#game .picture svg"), `${round.id}: the picture is drawn`);
+      assert.ok(!(await page.$("#game-title .picture")), "the picture is not part of the title");
+      const expected = [...Array(n).fill("green"), "now", ...Array(N - n - 1).fill("todo")];
+      assert.deepEqual(await bars(page), expected, `${round.id}: the track before the bet`);
+      assert.equal(await page.getAttribute("#game .track", "role"), "img");
+      if (n === 2)
+        assert.equal(await page.getAttribute("#game .track", "aria-label"), "Round 1: right. Round 2: right. Round 3: playing now. 7 rounds to go.");
+      assert.ok(!(await page.$("#game .gain")), `${round.id}: no points shown before the bet`);
+
+      await playRight(page, round);
+      assert.deepEqual(await bars(page), [...Array(n + 1).fill("green"), ...Array(N - n - 1).fill("todo")], `${round.id}: the track on the result`);
+      if (n === 1) {
+        assert.equal(await text(page, "#game .gain"), "+200");
+        assert.equal(await page.getAttribute("#game .gain", "aria-hidden"), "true");
+        assert.equal(await score(page), 300, "the score's own text is the final score at once");
+        assert.equal(await page.getAttribute("#game .track", "aria-label"), "Round 1: right. Round 2: right. 8 rounds to go.");
+      }
+      const flame = await page.$("#game .flame");
+      const size = flame && (await flame.getAttribute("data-size"));
+      assert.equal(size, n + 1 >= 5 ? "large" : n + 1 >= 3 ? "small" : null, `${round.id}: the flame after ${n + 1} right bets`);
+      assert.ok(await tidy(page));
+      await act(page, "next");
+    }
+    await page.waitForSelector("#game .badge");
+    assert.equal(await page.getAttribute("#game .badge", "data-stars"), "5");
+    assert.equal(await page.getAttribute("#game .badge", "aria-hidden"), "true");
+    assert.equal(await page.$$eval("#game .squares span", (all) => all.length), N, "each square is its own element");
+    assert.deepEqual(page.errors, []);
+  }));
+
+test("the stage is dark and readable", async () => {
+  for (const colorScheme of ["light", "dark"])
+    await withGame({ colorScheme }, async (page) => {
+      await page.waitForSelector('[data-action="start"]');
+      const stage = await page.$eval("#game .stage", (el) => getComputedStyle(el).backgroundColor);
+      assert.equal(stage, "rgb(10, 12, 28)", `the stage in ${colorScheme} mode`);
+      assert.ok(await page.$("#game .hops svg"), "the rules card draws 3 − 5");
+      assert.equal(await page.getAttribute("#game .hops", "aria-hidden"), "true");
+      await page.keyboard.press("Tab");
+      for (let i = 0; i < 40 && (await focused(page)) !== "start"; i++) await page.keyboard.press("Tab");
+      const outline = await page.$eval('[data-action="start"]', (el) => getComputedStyle(el).outlineStyle);
+      assert.notEqual(outline, "none", "keyboard focus shows on the stage");
+    });
+});

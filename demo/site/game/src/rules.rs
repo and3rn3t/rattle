@@ -11,6 +11,7 @@ const BROKE_IT: [u32; 3] = [200, 150, 125]; // points for breaking a claim on th
 const RIGHT_BET: u32 = 100;
 const STREAK_FROM: u32 = 3; // a right bet that is the third in a row, or later, earns the bonus
 const STREAK_BONUS: u32 = 25;
+const FLAME_GROWS_AT: u32 = 5;
 
 /// From the best rank down: the score it starts at, and its name.
 const RANKS: [(u32, &str); 5] = [
@@ -49,6 +50,15 @@ impl Square {
             Square::Green => "🟩",
             Square::Yellow => "🟨",
             Square::Red => "🟥",
+        }
+    }
+
+    /// The square's colour as a word, for the page's markup.
+    pub fn key(self) -> &'static str {
+        match self {
+            Square::Green => "green",
+            Square::Yellow => "yellow",
+            Square::Red => "red",
         }
     }
 
@@ -129,22 +139,45 @@ pub fn describe_squares(squares: &[Square]) -> String {
     said.join(" ")
 }
 
-/// The progress track in words: the rounds played, the one being played, and how many are left.
-pub fn describe_track(squares: &[Square], rounds: usize) -> String {
-    let mut said = describe_squares(squares);
-    if squares.len() >= rounds {
-        return said;
+/// The progress track's bars, one for each round: a finished round's colour, "now" for the
+/// round at `index` while it is being played, and "todo" for the rest.
+pub fn track_states(squares: &[Square], index: usize, rounds: usize) -> Vec<&'static str> {
+    (0..rounds)
+        .map(|i| match squares.get(i) {
+            Some(square) => square.key(),
+            None if i == index => "now",
+            None => "todo",
+        })
+        .collect()
+}
+
+/// The progress track in words: the rounds played, the one being played (the round at
+/// `index`, unless it is finished too), and how many are left.
+pub fn describe_track(squares: &[Square], index: usize, rounds: usize) -> String {
+    let mut said: Vec<String> = Vec::new();
+    if !squares.is_empty() {
+        said.push(describe_squares(squares));
     }
-    if !said.is_empty() {
-        said.push(' ');
+    let playing = squares.len() <= index && index < rounds;
+    if playing {
+        said.push(format!("Round {}: playing now.", index + 1));
     }
-    said.push_str(&format!("Round {}: playing now.", squares.len() + 1));
-    match rounds - squares.len() - 1 {
+    match rounds.saturating_sub(squares.len() + usize::from(playing)) {
         0 => {}
-        1 => said.push_str(" 1 round to go."),
-        n => said.push_str(&format!(" {n} rounds to go.")),
+        1 => said.push("1 round to go.".to_string()),
+        n => said.push(format!("{n} rounds to go.")),
     }
-    said
+    said.join(" ")
+}
+
+/// The flame beside the streak: none below the streak that starts the bonus, small from
+/// there, and large from five right bets in a row.
+pub fn flame_size(streak: u32) -> Option<&'static str> {
+    match streak {
+        s if s >= FLAME_GROWS_AT => Some("large"),
+        s if s >= STREAK_FROM => Some("small"),
+        _ => None,
+    }
 }
 
 #[cfg(test)]
@@ -249,16 +282,38 @@ mod tests {
     #[test]
     fn the_track_is_described_in_words() {
         assert_eq!(
-            describe_track(&[Green, Red], 10),
+            describe_track(&[Green, Red], 2, 10),
             "Round 1: right. Round 2: wrong bet. Round 3: playing now. 7 rounds to go."
         );
-        assert_eq!(describe_track(&[], 10), "Round 1: playing now. 9 rounds to go.");
+        assert_eq!(describe_track(&[], 0, 10), "Round 1: playing now. 9 rounds to go.");
         assert_eq!(
-            describe_track(&[Green; 9], 10),
+            describe_track(&[Green; 9], 9, 10),
             "Round 1: right. Round 2: right. Round 3: right. Round 4: right. Round 5: right. Round 6: right. \
              Round 7: right. Round 8: right. Round 9: right. Round 10: playing now."
         );
-        assert_eq!(describe_track(&[Green; 8], 10).rsplit_once(". ").unwrap().1, "1 round to go.");
-        assert_eq!(describe_track(&[Yellow; 10], 10), describe_squares(&[Yellow; 10]));
+        assert_eq!(describe_track(&[Green; 8], 8, 10).rsplit_once(". ").unwrap().1, "1 round to go.");
+        assert_eq!(describe_track(&[Yellow; 10], 9, 10), describe_squares(&[Yellow; 10]));
+    }
+
+    #[test]
+    fn on_a_result_the_track_does_not_say_the_next_round_is_being_played() {
+        assert_eq!(describe_track(&[Green, Red], 1, 10), "Round 1: right. Round 2: wrong bet. 8 rounds to go.");
+        assert_eq!(describe_track(&[Green; 9], 8, 10).rsplit_once(". ").unwrap().1, "1 round to go.");
+    }
+
+    #[test]
+    fn the_track_has_a_bar_for_each_round() {
+        assert_eq!(track_states(&[Green, Yellow, Red], 3, 6), ["green", "yellow", "red", "now", "todo", "todo"]);
+        assert_eq!(track_states(&[Green], 0, 3), ["green", "todo", "todo"], "on round 1's result");
+        assert_eq!(track_states(&[], 0, 2), ["now", "todo"]);
+        assert_eq!(track_states(&[Red, Red], 1, 2), ["red", "red"]);
+    }
+
+    #[test]
+    fn the_flame_appears_at_a_streak_of_three_and_grows_at_five() {
+        assert_eq!(
+            [0, 2, 3, 4, 5, 9].map(flame_size),
+            [None, None, Some("small"), Some("small"), Some("large"), Some("large")]
+        );
     }
 }

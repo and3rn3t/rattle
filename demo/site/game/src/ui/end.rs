@@ -7,8 +7,9 @@ use leptos::task::spawn_local;
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::JsFuture;
 
+use super::drawings::Badge;
 use super::{Act, Store};
-use crate::rules::{describe_squares, rank, share_text};
+use crate::rules::{describe_squares, rank, share_text, stars};
 
 /// Where the result to share has got to.
 #[derive(Clone, Copy, PartialEq)]
@@ -24,7 +25,8 @@ pub fn End() -> impl IntoView {
     let store = expect_context::<Store>();
     let (total, squares) = store.game.with_untracked(|g| (g.score, g.squares.clone()));
     let record = store.best.get_untracked();
-    let row: String = squares.iter().map(|s| s.emoji()).collect();
+    // Each square is its own element, so that they can pop in one after another.
+    let row = squares.iter().enumerate().map(|(i, s)| view! { <span style=format!("--i: {i}")>{s.emoji()}</span> }).collect_view();
     let text = StoredValue::new(share_text(&squares, total));
     let shared = RwSignal::new(Shared::NotYet);
     let copy = move || {
@@ -53,6 +55,7 @@ pub fn End() -> impl IntoView {
     view! {
         <div class="card-box end">
             <h2 tabindex="-1">"Game over"</h2>
+            <Badge stars=stars(total) />
             <p class="total" id="game-total">{format!("{total} points")}</p>
             <p class="rank" id="game-rank">{rank(total)}</p>
             <p class="squares" role="img" aria-label=describe_squares(&squares)>{row}</p>

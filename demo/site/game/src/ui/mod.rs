@@ -4,6 +4,7 @@
 //! The game's state is one signal, `Store::game`. Each part of the page reads the piece of
 //! it that it shows through a memo, so a change redraws only what it changes.
 
+mod drawings;
 mod end;
 mod round;
 mod rules;
@@ -15,7 +16,7 @@ use leptos::mount::mount_to;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use serde::Deserialize;
-use wasm_bindgen::JsCast;
+use wasm_bindgen::prelude::*;
 use web_sys::HtmlElement;
 
 use crate::api;
@@ -171,6 +172,48 @@ impl Store {
         self.show("#game-title");
     }
 
+    /// Draws a change of round as a view transition, where the browser has them and motion is
+    /// wanted: the title, the picture and the claim's card then slide and cross-fade to the
+    /// new ones. Elsewhere `change` is made at once.
+    ///
+    /// A transition takes its picture of the old page first, so `change` runs a frame later.
+    /// The game's state, its score line and its buttons never wait for that: only the drawing
+    /// of the round's own texts goes through here (see `RoundScreen`).
+    pub fn morph(&self, change: impl FnOnce() + 'static) {
+        let page = document();
+        let start = js_sys::Reflect::get(&page, &"startViewTransition".into()).ok().and_then(|f| f.dyn_into::<js_sys::Function>().ok());
+        let Some(start) = start.filter(|_| !reduced_motion()) else { return change() };
+        let change = std::rc::Rc::new(std::cell::Cell::new(Some(change)));
+        let later = change.clone();
+        let update = Closure::once_into_js(move || {
+            if let Some(change) = later.take() {
+                change();
+            }
+            // The transition takes its picture of the new page when this settles: after the
+            // microtask in which Leptos draws the change.
+            js_sys::Promise::new(&mut |drawn, _| {
+                let _ = window().set_timeout_with_callback(&drawn);
+            })
+        });
+        match start.call1(&page, &update) {
+            // A transition that is cut short rejects its promises; that is not an error here.
+            Ok(transition) => {
+                for name in ["ready", "finished", "updateCallbackDone"] {
+                    if let Ok(promise) = js_sys::Reflect::get(&transition, &name.into()).and_then(|p| p.dyn_into::<js_sys::Promise>()) {
+                        IGNORE.with(|ignore| {
+                            let _ = promise.catch(ignore);
+                        });
+                    }
+                }
+            }
+            Err(_) => {
+                if let Some(change) = change.take() {
+                    change();
+                }
+            }
+        }
+    }
+
     fn clear_round(&self) {
         self.field_errors.set(BTreeMap::new());
         self.asking_restart.set(false);
@@ -184,6 +227,16 @@ fn session() -> Option<web_sys::Storage> {
 
 fn local() -> Option<web_sys::Storage> {
     window().local_storage().ok().flatten()
+}
+
+thread_local! {
+    /// Takes a promise's rejection and does nothing with it.
+    static IGNORE: Closure<dyn FnMut(JsValue)> = Closure::new(|_| {});
+}
+
+/// Whether the visitor has asked for less motion.
+pub fn reduced_motion() -> bool {
+    window().match_media("(prefers-reduced-motion: reduce)").ok().flatten().is_some_and(|query| query.matches())
 }
 
 fn now() -> f64 {

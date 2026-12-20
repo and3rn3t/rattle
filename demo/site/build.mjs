@@ -374,7 +374,7 @@ function layout(page, title, body) {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escapeHtml(title)} · Rattle demo</title>
   <meta name="description" content="A guided demo of Rattle, a Rust-like language whose programs are proved correct, and AnTT, the proof checker behind it.">
-  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/style.css">${page.out === "game" ? '\n  <link rel="stylesheet" href="/arcade.css">' : ""}
 </head>
 <body>
   <header>
@@ -412,7 +412,7 @@ function main() {
     path.join(out, "404.html"),
     layout(notFound, "Not found", `<h1>Not found</h1>\n<p>There is no page here. Try <a href="/">the start</a>.</p>`),
   );
-  for (const f of ["style.css", "playground.js", "game-boot.js"]) fs.copyFileSync(path.join(here, f), path.join(out, f));
+  for (const f of ["style.css", "arcade.css", "playground.js", "game-boot.js"]) fs.copyFileSync(path.join(here, f), path.join(out, f));
   // The compiled game, beside the pages. It must hold no answer either, and stay small.
   fs.mkdirSync(path.join(out, "arcade"));
   for (const f of gameFiles) {

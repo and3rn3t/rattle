@@ -15,7 +15,7 @@ wasm-bindgen-futures = "0.4"
 js-sys = "0.3"
 web-sys = { version = "0.3", features = [
     "AbortController", "AbortSignal", "Clipboard", "Document", "Element", "Event", "Headers", "HtmlElement",
-    "HtmlInputElement", "HtmlTextAreaElement", "Navigator", "Node", "Performance", "RequestInit", "Response",
+    "HtmlInputElement", "HtmlTextAreaElement", "MediaQueryList", "Navigator", "Node", "Performance", "RequestInit", "Response",
     "Storage", "SubmitEvent", "Window", "console",
 ] }
 serde = { version = "1", features = ["derive"] }
