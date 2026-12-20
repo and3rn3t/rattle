@@ -202,7 +202,7 @@
     "id": "r07_potion",
     "title": "Health potion",
     "story": "A potion restores 20 health, but never takes you above your maximum health.",
-    "code": "drink(health, most):\n  if health + 20 is at most most:\n    you have health + 20\n  otherwise:\n    you have most",
+    "code": "drink(health, max):\n  if health + 20 is at most max:\n    you have health + 20\n  otherwise:\n    you have max",
     "claim": "Drinking a potion never lowers your health.",
     "inputs": [
       {
@@ -210,7 +210,7 @@
         "label": "Health"
       },
       {
-        "name": "most",
+        "name": "max",
         "label": "Maximum health"
       }
     ],

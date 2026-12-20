@@ -12,4 +12,4 @@ The referee is [AnTT](GLOSSARY.md), the proof checker behind Rattle. Each round 
 - When a claim **breaks**, AnTT refuses to prove it, and prints numbers that break it. Those are the numbers you see after a round.
 - When you type numbers, AnTT works out the rule with exactly those numbers, to see whether they break the claim.
 
-Nothing about a round's answer is in this page. It comes from the checker after you bet, and each result has a "Show the real AnTT" link with the file that was checked. If you want to write proofs like these yourself, try the [playground](/playground).
+Nothing about a round's answer is in this page. It comes from the checker after you bet, and each result has a "Show the real AnTT" link with the round's file. If you want to write proofs like these yourself, try the [playground](/playground).
