@@ -81,6 +81,9 @@ jobs:
             demo/site/game/target
             demo/site/game/.tools
           key: game-${{ runner.os }}-${{ hashFiles('demo/site/game/Cargo.lock', 'demo/site/game/rust-toolchain.toml') }}
+          # After a change to the lock file, start from the last build and not from nothing.
+          restore-keys: |
+            game-${{ runner.os }}-
 
       - name: Game rules
         working-directory: demo/site/game

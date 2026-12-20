@@ -164,7 +164,8 @@
   border: 1px solid var(--edge); background: var(--raised); color: var(--text);
 }
 .game button.primary {
-  border: 0; color: #06202a; background: linear-gradient(90deg, var(--cyan), var(--violet));
+  /* Near-black words: 5 to 1 against the violet end of the gradient, more against the cyan. */
+  border: 0; color: #020a10; background: linear-gradient(90deg, var(--cyan), var(--violet));
   box-shadow: 0 0 22px rgb(34 211 238 / 0.35);
 }
 .game .bets button {

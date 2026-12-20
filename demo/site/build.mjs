@@ -283,9 +283,10 @@ export function builtPanel(bytes) {
 }
 
 // Stops the build if `text`, the game's page or a file of the compiled game, gives an answer
-// away. `where` names it in the message.
-export function checkNoSpoilers(text, where) {
-  for (const r of gameRounds()) {
+// away. `where` names it in the message. A compiled file is given as its bytes (a Buffer),
+// which hold their texts as UTF-8, and a Buffer looks for a string as UTF-8.
+export function checkNoSpoilers(text, where, rounds = gameRounds()) {
+  for (const r of rounds) {
     if (text.includes(r.why) || text.includes(escapeHtml(r.why))) throw new Stop(`${where} contains the explanation of ${r.id}`);
   }
   if (text.includes("claim :") || text.includes('"holds"') || text.includes('"breaks"')) throw new Stop(`${where} contains a round's answers`);
@@ -443,7 +444,7 @@ function main() {
   // The compiled game, beside the pages. It must hold no answer either, and stay small.
   fs.mkdirSync(path.join(out, "arcade"));
   for (const f of gameFiles) {
-    checkNoSpoilers(fs.readFileSync(path.join(gamePkg, f), "latin1"), f);
+    checkNoSpoilers(fs.readFileSync(path.join(gamePkg, f)), f);
     fs.copyFileSync(path.join(gamePkg, f), path.join(out, "arcade", f));
   }
   const size = gameSize(gamePkg);
