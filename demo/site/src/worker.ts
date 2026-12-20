@@ -1,6 +1,6 @@
 // The website's Worker. Static pages are served as assets without running this; it handles
-// only /api/*, the playground's checks, which it passes to a small pool of containers that
-// run AnTT (container/server.py).
+// only /api/*: the playground's checks and the game's rounds, which it passes to a small pool
+// of containers that run AnTT (container/server.py).
 
 import { DurableObject } from "cloudflare:workers";
 
@@ -71,7 +71,7 @@ const json = (status: number, body: unknown) =>
 export default {
   async fetch(request, env): Promise<Response> {
     const { pathname } = new URL(request.url);
-    const route = { "/api/check": "/check", "/api/warm": "/health" }[pathname];
+    const route = { "/api/check": "/check", "/api/play": "/play", "/api/warm": "/health" }[pathname];
     if (!route) return json(404, { error: "No such API." });
     if (request.method !== "POST") return json(405, { error: "Use POST." });
 
@@ -80,19 +80,19 @@ export default {
     if (!success) return json(429, { error: "That is a lot of checks in a minute. Wait a moment and try again." });
 
     let body: string | undefined;
-    if (route === "/check") {
+    if (route !== "/health") {
       if (!request.headers.get("content-type")?.startsWith("application/json"))
         return json(415, { error: "Send JSON." });
       body = await request.text();
-      if (body.length > MAX_BODY) return json(413, { error: "The file is too long." });
+      if (body.length > MAX_BODY) return json(413, { error: "That is too long." });
     }
 
     // Any container can check any file, so pick one at random.
     const name = `checker-${Math.floor(Math.random() * POOL_SIZE)}`;
     try {
       return await env.CHECKER.getByName(name).fetch(`http://checker${route}`, {
-        method: route === "/check" ? "POST" : "GET",
-        headers: body ? { "content-type": "application/json" } : {},
+        method: body === undefined ? "GET" : "POST",
+        headers: body === undefined ? {} : { "content-type": "application/json" },
         body,
       });
     } catch (error) {
