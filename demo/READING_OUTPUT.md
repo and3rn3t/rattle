@@ -107,7 +107,7 @@ TacticRefused: in `total_doubled`: `omega`: the goal does not follow from what i
 | `DependsOnUnadmitted` | It uses a theorem that was refused | Fix the theorem it names |
 | `ResourceLimit` (exit status 3) | Checking took too many steps | Nothing wrong was found. The proof is too costly as written. |
 
-[`skills/antt/SKILL.md`](../skills/antt/SKILL.md#common-errors) has a longer table, and [the primer's chapter on goals](../antt/docs/primer-goals.md) explains goals and messages in depth.
+[`skills/antt/SKILL.md`](../skills/antt/SKILL.md#common-errors) has a longer table, and [the primer's chapter on goals](../antt/docs/primer-goals.md) explains goals and messages in depth. [The glossary](GLOSSARY.md) defines the terms used here.
 
 ## What the cache line means
 

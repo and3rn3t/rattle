@@ -9,6 +9,8 @@ demo/exercises/check.sh  # five short AnTT exercises to solve yourself, with hin
 demo/setup.sh --full     # also bootstraps the rattle compiler: 4 to 6 hours, 12 cores, 32 GiB of memory
 ```
 
+New to Rattle? [How Rattle works](HOW_IT_WORKS.md) has a diagram of how a program becomes a verified executable, and of which parts you have to trust. [The glossary](GLOSSARY.md) explains the terms in plain words.
+
 ## Which machine to use
 
 | What you want | Needs | Where |
