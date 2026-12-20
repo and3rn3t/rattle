@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proof or Bust: three style directions (mockup)</title>
+<style>
+  @property --angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+  @property --score { syntax: "<integer>"; inherits: true; initial-value: 100; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: #14151a; color: #e8e8ee; }
+  header.top { padding: 1.25rem 1.5rem 0.5rem; max-width: 1240px; margin: auto; }
+  header.top h1 { font-size: 1.3rem; margin: 0 0 0.25rem; }
+  header.top p { margin: 0; color: #a5a7b4; max-width: 60rem; }
+  header.top button { margin-top: 0.75rem; font: inherit; padding: 0.45rem 0.9rem; border-radius: 8px; border: 1px solid #454857; background: #23252e; color: inherit; cursor: pointer; }
+  .directions { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1.5rem; padding: 1rem 1.5rem 3rem; max-width: 1240px; margin: auto; align-items: start; }
+  .direction > h2 { font-size: 1.05rem; margin: 0 0 0.15rem; }
+  .direction > p { margin: 0 0 0.75rem; color: #a5a7b4; font-size: 0.9rem; min-height: 4.2em; }
+
+  /* ---- Shared structure of the mock game ---- */
+  .stage { border-radius: 22px; padding: 1.1rem; position: relative; overflow: hidden; max-width: 400px; margin: auto; }
+  .hud { display: flex; align-items: center; gap: 0.75rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .track { display: flex; gap: 4px; flex: 1; }
+  .track i { flex: 1; height: 8px; border-radius: 4px; background: var(--track); }
+  .track i.done { background: var(--good); }
+  .track i.now { outline: 2px solid var(--accent); outline-offset: 1px; background: var(--accent); }
+  .score::after { counter-reset: s var(--score); content: counter(s); }
+  .run .score { animation: count 0.7s 0.5s ease-out both; }
+  @keyframes count { from { --score: 100; } to { --score: 300; } }
+  .flame { display: inline-block; transform-origin: 50% 90%; }
+  .run .flame { animation: flicker 0.9s ease-in-out infinite alternate; }
+  @keyframes flicker { from { transform: scale(1) rotate(-3deg); } to { transform: scale(1.18) rotate(3deg); } }
+  .title { display: flex; align-items: center; gap: 0.7rem; margin: 1rem 0 0.35rem; }
+  .title svg { width: 44px; height: 44px; flex: none; }
+  .title h3 { margin: 0; font-size: 1.35rem; line-height: 1.15; }
+  .title small { display: block; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.7; font-weight: 600; }
+  .story { margin: 0 0 0.6rem; font-size: 0.95rem; }
+  pre { margin: 0 0 0.7rem; padding: 0.7rem 0.8rem; border-radius: 12px; font: 0.82rem/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; background: var(--code); color: var(--code-fg); overflow-x: auto; }
+  .claim { position: relative; padding: 0.7rem 0.85rem; border-radius: 14px; font-weight: 700; font-size: 1.05rem; background: var(--claim); border: var(--claim-border); }
+  .claim small { display: block; font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.7; }
+  .crack { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .crack path { fill: none; stroke: var(--bad); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 300; stroke-dashoffset: 300; }
+  .run .crack path { animation: draw 0.45s 0.25s ease-out forwards; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  .bets { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin: 0.8rem 0; }
+  .bets button { font: inherit; font-weight: 700; padding: 0.75rem 0.5rem; border-radius: 14px; cursor: pointer; transition: transform 0.15s, box-shadow 0.15s, filter 0.15s; }
+  .verdict { display: flex; align-items: center; gap: 0.8rem; margin: 0.9rem 0 0.7rem; }
+  .verdict p { margin: 0; font-size: 0.95rem; }
+  .stamp { flex: none; font-weight: 900; letter-spacing: 0.08em; padding: 0.3rem 0.65rem; border: 3px solid currentColor; border-radius: 8px; color: var(--good); transform: rotate(-8deg); }
+  .run .stamp { animation: thump 0.5s 0.1s both; animation-timing-function: linear(0, 0.36 9%, 0.87 20%, 1.08 28%, 1.13 35%, 1.08 46%, 1.01 62%, 0.99 75%, 1); }
+  @keyframes thump { from { transform: rotate(-22deg) scale(2.6); opacity: 0; } to { transform: rotate(-8deg) scale(1); opacity: 1; } }
+  .points { font-weight: 800; white-space: nowrap; color: var(--good); }
+  .strip { display: grid; gap: 0.5rem; margin-top: 0.4rem; }
+  .step { display: grid; grid-template-columns: 1.7rem 1fr; gap: 0.55rem; align-items: start; padding: 0.55rem 0.65rem; border-radius: 12px; background: var(--step); font-size: 0.88rem; }
+  .step b.n { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 0.8rem; }
+  .step strong { display: block; font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.75; }
+  .line { position: relative; height: 18px; margin: 0.35rem 0 0.2rem; }
+  .line::before { content: ""; position: absolute; left: 0; right: 0; top: 8px; height: 3px; border-radius: 2px; background: var(--track); }
+  .line .dot { position: absolute; left: 62%; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--bad); box-shadow: 0 0 0 4px color-mix(in oklab, var(--bad) 30%, transparent); transform: scale(0); }
+  .run .line .dot { animation: pop 0.4s 0.75s both; animation-timing-function: linear(0, 0.5 12%, 1.2 30%, 0.95 50%, 1.03 70%, 1); }
+  @keyframes pop { to { transform: scale(1); } }
+  .line .tick { position: absolute; top: 5px; width: 2px; height: 9px; background: var(--track); }
+  .next { width: 100%; margin-top: 0.8rem; font: inherit; font-weight: 800; padding: 0.8rem; border-radius: 14px; cursor: pointer; }
+  @media (prefers-reduced-motion: reduce) { .run * { animation: none !important; } .line .dot { transform: none; } .crack path { stroke-dashoffset: 0; } }
+
+  /* ---- A: Arcade neon ---- */
+  .a { --accent: #22d3ee; --on-accent: #06202a; --good: #4ade80; --bad: #fb4d8a; --track: #2a2f4a; --code: #070914; --code-fg: #a5f3fc; --claim: rgba(255,255,255,0.05); --claim-border: 1px solid rgba(255,255,255,0.14); --step: rgba(255,255,255,0.05);
+    color: #eef0ff; background: radial-gradient(120% 80% at 0% 0%, #2b1055 0%, transparent 55%), radial-gradient(100% 70% at 100% 100%, #06324a 0%, transparent 60%), #0a0c1c; }
+  .a::before { content: ""; position: absolute; inset: 0; padding: 2px; border-radius: inherit; background: conic-gradient(from var(--angle), #22d3ee, #a855f7, #fb4d8a, #22d3ee); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: spin 6s linear infinite; pointer-events: none; }
+  @keyframes spin { to { --angle: 360deg; } }
+  .a .title h3 { font-family: ui-monospace, Menlo, Consolas, monospace; text-shadow: 0 0 18px #22d3ee88; }
+  .a .title svg { filter: drop-shadow(0 0 8px #22d3ee); }
+  .a .bets button { border: 1px solid #22d3ee; background: #22d3ee14; color: #a5f3fc; box-shadow: 0 0 18px #22d3ee33, inset 0 0 12px #22d3ee22; }
+  .a .bets button.alt { border-color: #fb4d8a; background: #fb4d8a14; color: #ffc2d8; box-shadow: 0 0 18px #fb4d8a33, inset 0 0 12px #fb4d8a22; }
+  .a .bets button:hover { transform: translateY(-2px); filter: brightness(1.25); }
+  .a .stamp { text-shadow: 0 0 14px currentColor; box-shadow: 0 0 16px #4ade8055, inset 0 0 10px #4ade8033; font-family: ui-monospace, Menlo, monospace; }
+  .a .next { border: 0; color: #06202a; background: linear-gradient(90deg, #22d3ee, #a855f7); box-shadow: 0 0 24px #22d3ee55; }
+  .a .hud { font-family: ui-monospace, Menlo, monospace; }
+
+  /* ---- B: Bold and bouncy ---- */
+  .b { --accent: #7c3aed; --on-accent: #fff; --good: #16a34a; --bad: #e11d48; --track: #e4e1f5; --code: #1e1b3a; --code-fg: #e9e5ff; --claim: #f3efff; --claim-border: 2px solid #d9cffb; --step: #f6f4fd;
+    color: #1c1830; background: #fff; box-shadow: 0 24px 60px -20px #7c3aed55, 0 2px 0 #ece8fb inset; }
+  .b .title h3 { font-size: 1.5rem; font-weight: 900; letter-spacing: -0.02em; }
+  .b .title svg { background: linear-gradient(135deg, #7c3aed, #ec4899); border-radius: 14px; padding: 7px; }
+  .b .bets button { border: 0; color: #fff; background: #7c3aed; box-shadow: 0 5px 0 #4c1d95; }
+  .b .bets button.alt { background: #ec4899; box-shadow: 0 5px 0 #9d174d; }
+  .b .bets button:hover { transform: translateY(-2px); }
+  .b .bets button:active { transform: translateY(4px); box-shadow: 0 1px 0 #4c1d95; }
+  .b .stamp { border: 0; color: #fff; background: #16a34a; border-radius: 999px; padding: 0.4rem 0.9rem; box-shadow: 0 4px 0 #14532d; }
+  .b .next { border: 0; color: #fff; background: linear-gradient(90deg, #7c3aed, #ec4899); box-shadow: 0 5px 0 #6d28d9; }
+  .b .track i { height: 10px; border-radius: 999px; }
+  .b .step b.n { background: linear-gradient(135deg, #7c3aed, #ec4899); }
+
+  /* ---- C: Trading card ---- */
+  .c { --accent: #b45309; --on-accent: #fff; --good: #15803d; --bad: #b91c1c; --track: #d9cdb4; --code: #2b2418; --code-fg: #f5e9cf; --claim: #fffaf0; --claim-border: 1px solid #cdbf9f; --step: #f6eedb;
+    color: #2b2418; background: #efe4c8; border: 10px solid #2b2418; border-radius: 26px; box-shadow: 0 0 0 3px #c9a44c inset, 0 22px 40px -18px #000; transform: perspective(900px) rotateX(2deg) rotateY(-3deg); transition: transform 0.4s cubic-bezier(.2,.9,.3,1.3); }
+  .c:hover { transform: perspective(900px) rotateX(0) rotateY(0) translateY(-4px); }
+  .c .title h3, .c .claim { font-family: Georgia, "Iowan Old Style", "Times New Roman", serif; }
+  .c .title h3 { font-size: 1.5rem; }
+  .c .title svg { border: 2px solid #2b2418; border-radius: 50%; padding: 6px; background: #f8f0da; }
+  .c .bets button { border: 2px solid #2b2418; background: #f8f0da; color: #2b2418; box-shadow: 3px 3px 0 #2b2418; }
+  .c .bets button.alt { background: #2b2418; color: #f8f0da; box-shadow: 3px 3px 0 #c9a44c; }
+  .c .bets button:hover { transform: translate(-1px, -1px); }
+  .c .stamp { border-width: 4px; border-style: double; font-family: Georgia, serif; filter: url(#ink); opacity: 0.92; }
+  .c .next { border: 2px solid #2b2418; background: #c9a44c; color: #2b2418; box-shadow: 3px 3px 0 #2b2418; }
+  .c .hud { font-family: Georgia, serif; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><filter id="ink"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.2"/></filter></svg>
+<header class="top">
+  <h1>Proof or Bust: three style directions</h1>
+  <p>A throwaway mockup, not the real game. Each column shows the same moment, the result of round 2, in a different style. The drawings and the motion are the same in all three; the look differs. Hover the buttons, and press Replay to see the result land again.</p>
+  <button id="replay" type="button">Replay the animations</button>
+</header>
+<main class="directions" id="directions"></main>
+<template id="game">
+  <div class="stage run">
+    <div class="hud">
+      <span>2/10</span>
+      <span class="track"><i class="done"></i><i class="now"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+      <span>★ <span class="score"></span></span>
+      <span><span class="flame">🔥</span> 2</span>
+    </div>
+    <div class="title">
+      <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 40V12"/><path d="M12 22l12-12 12 12"/><path d="M14 40h20"/></svg>
+      <h3><small>Round 2</small>Level up</h3>
+    </div>
+    <p class="story">The game makes a promise: reach 100 XP and you are level 2.</p>
+<pre>level(xp):
+  if 100 is less than xp:
+    you are level 2
+  otherwise:
+    you are level 1</pre>
+    <div class="claim"><small>The claim</small>With 100 XP or more, you are level 2.
+      <svg class="crack" viewBox="0 0 300 70" preserveAspectRatio="none" aria-hidden="true"><path d="M212 0l-14 18 12 8-20 16 10 9-16 19"/></svg>
+    </div>
+    <div class="bets"><button type="button">Always true</button><button type="button" class="alt">I can break it</button></div>
+    <div class="verdict"><span class="stamp">BROKEN</span><p><b>You broke it!</b> <span class="points">+200</span></p></div>
+    <div class="strip">
+      <div class="step"><b class="n">1</b><div><strong>Your bet</strong>I can break it, with XP = 100</div></div>
+      <div class="step"><b class="n">2</b><div><strong>What AnTT did</strong>Put your numbers into the rule.
+        <div class="line"><span class="tick" style="left:0"></span><span class="tick" style="left:25%"></span><span class="tick" style="left:50%"></span><span class="tick" style="left:75%"></span><span class="tick" style="right:0"></span><span class="dot"></span></div>
+        They break the claim: at exactly 100 XP you stay level 1.</div></div>
+      <div class="step"><b class="n">3</b><div><strong>The verdict</strong>The claim is not always true.</div></div>
+    </div>
+    <button class="next" type="button">Next round →</button>
+  </div>
+</template>
+<script>
+  const directions = [
+    ["a", "A · Arcade neon", "Always dark, with glowing edges, a moving gradient border and a console typeface. Feels like an arcade cabinet or a hacking game."],
+    ["b", "B · Bold and bouncy", "Bright and friendly: big rounded shapes, chunky buttons that press down, springy motion. Feels like a modern learning app."],
+    ["c", "C · Trading card", "Each round is a collectible card that tilts as you move, with ink stamps and a serif typeface. Feels like a card game."],
+  ];
+  const main = document.getElementById("directions");
+  for (const [cls, name, about] of directions) {
+    const section = document.createElement("section");
+    section.className = "direction";
+    section.innerHTML = `<h2>${name}</h2><p>${about}</p>`;
+    const game = document.getElementById("game").content.cloneNode(true);
+    game.querySelector(".stage").classList.add(cls);
+    section.append(game);
+    main.append(section);
+  }
+  document.getElementById("replay").addEventListener("click", () => {
+    for (const stage of document.querySelectorAll(".stage")) {
+      stage.classList.remove("run");
+      void stage.offsetWidth; // restart the animations
+      stage.classList.add("run");
+    }
+  });
+</script>
+</body>
+</html>
