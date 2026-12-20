@@ -1,0 +1,11 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from std.Path use ◌≡◌
+
+pub change_back : (balance price : ℕ) → price ≤ balance → (balance - price) + price ≡ balance
+change_back balance price enough = omega
+
+pub nothing_left : (balance price : ℕ) → balance ≤ price → balance - price ≡ 0
+nothing_left balance price short = omega
+
+pub within_budget : (spent limit budget : ℕ) → spent ≤ limit → limit < budget → spent + 1 ≤ budget
+within_budget spent limit budget h1 h2 = omega

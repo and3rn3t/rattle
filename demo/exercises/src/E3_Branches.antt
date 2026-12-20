@@ -1,0 +1,30 @@
+-- Exercise 3: code that makes a decision
+--
+-- `withdraw` checks the balance before taking money, like the funds check in
+-- the bank program. Proofs about code with branches need both sides of each
+-- branch: `grind` does arithmetic like `omega` and also splits on cases.
+--
+-- Replace each `?name` with a proof, then run: demo/exercises/check.sh 3
+-- Remember exercise 1b: a proof has to ask for `withdraw` to be opened.
+
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from native.Bool use ltb
+from std.Bool use cond
+from std.Path use ◌≡◌
+
+-- Takes `amount` from `balance`, or nothing if the balance is too small.
+-- `cond c x y` is "if c then x else y", and `ltb a b` tests a < b.
+pub withdraw : ℕ → ℕ → ℕ
+withdraw amount balance = cond (ltb balance amount) balance (balance - amount)
+
+-- 3a. A withdrawal never adds money.
+pub withdraw_never_adds : (amount balance : ℕ) → withdraw amount balance ≤ balance
+withdraw_never_adds amount balance = ?a
+
+-- 3b. When there is enough, exactly `amount` is taken.
+pub withdraw_exact : (amount balance : ℕ) → amount ≤ balance → withdraw amount balance + amount ≡ balance
+withdraw_exact amount balance enough = ?b
+
+-- 3c. When there is too little, nothing changes.
+pub withdraw_refused : (amount balance : ℕ) → balance < amount → withdraw amount balance ≡ balance
+withdraw_refused amount balance short = ?c

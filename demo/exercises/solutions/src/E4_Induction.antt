@@ -1,0 +1,25 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌*◌
+from std.List use List, [], ◌∷◌
+from std.Path use refl, ◌≡◌
+
+pub total : List ℕ → ℕ
+total [] = 0
+total (x ∷ xs) = x + total xs
+
+pub doubled : List ℕ → List ℕ
+doubled [] = []
+doubled (x ∷ xs) = (x + x) ∷ doubled xs
+
+pub join : List ℕ → List ℕ → List ℕ
+join [] ys = ys
+join (x ∷ xs) ys = x ∷ join xs ys
+
+pub total_doubled : (xs : List ℕ) → total (doubled xs) ≡ 2 * total xs
+unfolding total doubled
+total_doubled [] = refl
+total_doubled (x ∷ xs) = omega (total_doubled xs)
+
+pub total_join : (xs ys : List ℕ) → total (join xs ys) ≡ total xs + total ys
+unfolding total join
+total_join [] ys = omega
+total_join (x ∷ xs) ys = omega (total_join xs ys)

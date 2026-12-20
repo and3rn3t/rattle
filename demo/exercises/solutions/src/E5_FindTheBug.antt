@@ -1,0 +1,18 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌
+from native.Bool use ltb
+from std.Bool use cond
+from std.Path use ◌≡◌
+
+pub record Bank : Type 0 where
+  pub ines : ℕ
+  pub tomas : ℕ
+
+abbrev pub total : Bank → ℕ
+total b = b.ines + b.tomas
+
+abbrev pub pay_tomas : ℕ → Bank → Bank
+pay_tomas cents b =
+  cond (ltb b.ines cents) b (record { ines = b.ines - cents; tomas = b.tomas + cents })
+
+pub pay_tomas_keeps_total : (cents : ℕ) (b : Bank) → total (pay_tomas cents b) ≡ total b
+pay_tomas_keeps_total cents b = grind

@@ -1,0 +1,30 @@
+-- Exercise 5: find the bug
+--
+-- This file has no holes. The proof is already written, and it is refused,
+-- because the code has a bug. Run demo/exercises/check.sh 5, read the values
+-- that AnTT prints, and fix the code, not the proof.
+--
+-- This is the kind of bug that tests miss: it only shows when a payment is
+-- exactly one cent more than the balance.
+
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌
+from native.Bool use ltb
+from std.Bool use cond
+from std.Path use ◌≡◌
+
+-- Two accounts, in cents.
+pub record Bank : Type 0 where
+  pub ines : ℕ
+  pub tomas : ℕ
+
+abbrev pub total : Bank → ℕ
+total b = b.ines + b.tomas
+
+-- Moves `cents` from Ines to Tomas, unless she has too little.
+abbrev pub pay_tomas : ℕ → Bank → Bank
+pay_tomas cents b =
+  cond (ltb (b.ines + 1) cents) b (record { ines = b.ines - cents; tomas = b.tomas + cents })
+
+-- A payment neither creates nor destroys money.
+pub pay_tomas_keeps_total : (cents : ℕ) (b : Bank) → total (pay_tomas cents b) ≡ total b
+pay_tomas_keeps_total cents b = grind

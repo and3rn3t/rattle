@@ -1,0 +1,19 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from native.Bool use ltb
+from std.Bool use cond
+from std.Path use ◌≡◌
+
+pub withdraw : ℕ → ℕ → ℕ
+withdraw amount balance = cond (ltb balance amount) balance (balance - amount)
+
+pub withdraw_never_adds : (amount balance : ℕ) → withdraw amount balance ≤ balance
+unfolding withdraw
+withdraw_never_adds amount balance = grind
+
+pub withdraw_exact : (amount balance : ℕ) → amount ≤ balance → withdraw amount balance + amount ≡ balance
+unfolding withdraw
+withdraw_exact amount balance enough = grind
+
+pub withdraw_refused : (amount balance : ℕ) → balance < amount → withdraw amount balance ≡ balance
+unfolding withdraw
+withdraw_refused amount balance short = grind
