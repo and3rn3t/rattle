@@ -61,7 +61,7 @@ flowchart TD
 
 The diagram leaves out a few things that every verified build also relies on. [The threat model](../rattle/docs/THREAT_MODEL.md#what-is-trusted) lists them in full.
 
-- **The `rattle` executable.** The backend's source is verified, but the binary you run is built by [a bootstrap](../rattle/bootstrap/README.md) that starts from AnTT and skips proofs. So the binary, and the bootstrap that built it, are trusted to act as the source does. The backend's proofs can be [rechecked with AnTT alone](../rattle/bootstrap/recheck/README.md), so that you don't have to trust the binary to check its own backend.
+- **The `rattle` executable.** The backend's source is verified, but the binary you run is built by [a bootstrap](../rattle/bootstrap/README.md) that starts from AnTT and skips proofs. So the binary, and the bootstrap that built it, are trusted to act as the source does. The backend's proofs can be [rechecked with AnTT alone](../rattle/bootstrap/recheck/README.md), so that you don't have to trust the binary to check its own backend. A prebuilt compiler, which `demo/setup.sh --full` downloads when one is published, also trusts whoever built it.
 - **The driver and the build.** The code that calls AnTT and writes the executable, and Bazel with its caches.
 - **The standard library's contracts.** They are what rule out heap overflows, use after free and double frees.
 - **Axioms.** A foreign function's contract becomes an axiom, and so does any classical axiom that a crate opts into. A verified build prints all of them. One false axiom voids every guarantee.
