@@ -7,7 +7,8 @@
     "build": "./build.sh",
     "diagram": "./render-diagram.sh",
     "test": "./container/test.sh",
-    "deploy": "cf deploy"
+    "deploy": "cf deploy",
+    "test:unit": "node --test test/*.test.mjs"
   },
   "dependencies": {
     "marked": "^17.0.0",

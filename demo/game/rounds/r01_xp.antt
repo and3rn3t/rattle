@@ -1,0 +1,16 @@
+-- Round 1: bonus XP.
+
+from Prim.Native.Nat use ℕ, ◌+◌
+from native.Bool use leb
+from std.Bool use Bool, false, true
+from std.Path use refl, ◌≡◌
+
+abbrev gain : ℕ → ℕ → ℕ
+gain xp bonus = xp + bonus
+
+-- The claim, as a test on given numbers: your XP is not lower than before.
+abbrev ok : ℕ → ℕ → Bool
+ok xp bonus = leb xp (gain xp bonus)
+
+claim : (xp bonus : ℕ) → ok xp bonus ≡ true
+claim xp bonus = grind

@@ -1,0 +1,20 @@
+-- Round 10: the trade rule after a patch. Compare it with round 8.
+
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌
+from native.Bool use eqb, leb
+from std.Bool use Bool, cond, false, true
+from std.Path use refl, ◌≡◌
+
+-- My coins after the trade, then my friend's.
+abbrev mine_after : ℕ → ℕ → ℕ
+mine_after amount mine = cond (leb amount (mine + 1)) (mine - amount) mine
+
+abbrev friend_after : ℕ → ℕ → ℕ → ℕ
+friend_after amount mine friend = cond (leb amount (mine + 1)) (friend + amount) friend
+
+-- The claim, as a test on given numbers: together we have as many coins as before.
+abbrev ok : ℕ → ℕ → ℕ → Bool
+ok amount mine friend = eqb (mine_after amount mine + friend_after amount mine friend) (mine + friend)
+
+claim : (amount mine friend : ℕ) → ok amount mine friend ≡ true
+claim amount mine friend = grind

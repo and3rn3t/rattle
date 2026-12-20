@@ -1,0 +1,16 @@
+-- Round 2: level up at 100 XP.
+
+from Prim.Native.Nat use ℕ
+from native.Bool use eqb, leb, ltb
+from std.Bool use Bool, cond, false, true
+from std.Path use refl, ◌≡◌
+
+abbrev level : ℕ → ℕ
+level xp = cond (ltb 100 xp) 2 1
+
+-- The claim, as a test on a given number: with 100 XP or more, you are level 2.
+abbrev ok : ℕ → Bool
+ok xp = cond (leb 100 xp) (eqb (level xp) 2) true
+
+claim : (xp : ℕ) → ok xp ≡ true
+claim xp = grind

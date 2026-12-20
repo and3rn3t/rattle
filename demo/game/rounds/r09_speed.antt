@@ -1,0 +1,17 @@
+-- Round 9: keep a speed between two limits.
+
+from Prim.Native.Nat use ℕ
+from native.Bool use leb, ltb
+from std.Bool use Bool, cond, false, true
+from std.Path use refl, ◌≡◌
+
+abbrev limit : ℕ → ℕ → ℕ → ℕ
+limit slowest fastest speed = cond (ltb speed slowest) slowest (cond (ltb fastest speed) fastest speed)
+
+-- The claim, as a test on given numbers: the result is at least slowest and at most fastest.
+abbrev ok : ℕ → ℕ → ℕ → Bool
+ok slowest fastest speed =
+  cond (leb slowest (limit slowest fastest speed)) (leb (limit slowest fastest speed) fastest) false
+
+claim : (slowest fastest speed : ℕ) → ok slowest fastest speed ≡ true
+claim slowest fastest speed = grind

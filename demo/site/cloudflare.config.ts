@@ -29,6 +29,8 @@ export default defineConfig({
       // Per visitor and Cloudflare location: 20 checks a minute. The namespace is any number
       // unique within the account.
       CHECKS: bindings.rateLimit({ namespace: "7701", simple: { limit: 20, period: 60 } }),
+      // The game's rounds are small fixed files, and a classroom shares one address: 90 a minute.
+      PLAYS: bindings.rateLimit({ namespace: "7702", simple: { limit: 90, period: 60 } }),
     },
     exports: {
       Checker: exports.durableObject({ storage: "sqlite", container: checker }),

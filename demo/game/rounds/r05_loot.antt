@@ -1,0 +1,16 @@
+-- Round 5: two players split the gold.
+
+from Prim.Native.Nat use ℕ, ◌+◌, ◌/◌
+from native.Bool use eqb
+from std.Bool use Bool, false, true
+from std.Path use refl, ◌≡◌
+
+abbrev share : ℕ → ℕ
+share gold = gold / 2
+
+-- The claim, as a test on a given number: the two shares add up to all the gold.
+abbrev ok : ℕ → Bool
+ok gold = eqb (share gold + share gold) gold
+
+claim : (gold : ℕ) → ok gold ≡ true
+claim gold = grind

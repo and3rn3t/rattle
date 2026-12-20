@@ -1,0 +1,16 @@
+-- Round 7: a potion restores 20 health, up to your maximum.
+
+from Prim.Native.Nat use ℕ, ◌+◌
+from native.Bool use leb
+from std.Bool use Bool, cond, false, true
+from std.Path use refl, ◌≡◌
+
+abbrev drink : ℕ → ℕ → ℕ
+drink health most = cond (leb (health + 20) most) (health + 20) most
+
+-- The claim, as a test on given numbers: your health is not lower than before.
+abbrev ok : ℕ → ℕ → Bool
+ok health most = leb health (drink health most)
+
+claim : (health most : ℕ) → ok health most ≡ true
+claim health most = grind
