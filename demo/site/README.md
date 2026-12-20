@@ -20,6 +20,7 @@ demo/site/build.sh     # runs the tour, then writes the pages to demo/site/publi
                        # and the checker's image context to demo/site/container/context/
 demo/site/container/test.sh   # optional: builds the checker's image and tests it (needs Docker)
 (cd demo/site && npm run test:unit)   # optional: tests the game's scoring
+(cd demo/site && npm run test:e2e)    # optional: plays the game in a browser (needs Docker and a Chromium)
 ```
 
 `build.sh` needs Node.js. It stops on a link to a file that doesn't exist. Links to other files in the repository go to GitHub: to the repository that `origin` names, or `RATTLE_REPO` (owner/name), at `RATTLE_REF` (default `main`).
@@ -49,6 +50,8 @@ Proof or Bust (`/game`) is ten rounds. Each round is one AnTT file in [`../game/
 | The page | [`game.js`](game.js), [`game-core.js`](game-core.js) | Shows a round, sends `{round, guess}` to `/api/play`, and keeps the score. The page holds each round's story, code and claim, and nothing about its answer: the build stops if an answer gets into it. The scoring rules are in `game-core.js`, with tests in [`test/`](test/). |
 | The referee | [`../game/play.py`](../game/play.py), used by [`container/server.py`](container/server.py) | Runs AnTT on the round's file. If AnTT proves `claim`, the claim always holds. If it refuses, the claim breaks, and AnTT prints numbers that break it. A guess is added to the file as one more theorem, which says `ok` is false for those numbers, so AnTT accepts it exactly when the guess breaks the claim. |
 
+[`test/e2e/`](test/e2e/) plays whole games in Chromium against the built pages and the checker's container, so every answer in it comes from AnTT: a perfect game, a game of wrong bets, misses, a referee that fails, the keyboard alone, a phone. Run it with `npm run test:e2e`, after `build.sh`. It needs Docker and Playwright's Chromium (`npx playwright install chromium`, or set `CHROMIUM` to the path of another one). In it, [`serve.mjs`](test/e2e/serve.mjs) stands in for the Worker, so the Worker's own rules, such as the rate limits, are not covered.
+
 So the game never states an answer of its own. The "why" under a result is the one hand-written part, and [`../game/check.sh`](../game/check.sh) keeps it honest: it runs every round through AnTT and fails unless AnTT's verdict matches `holds`, every guess listed under `breaks` breaks the claim, none under `safe` does, and AnTT prints a value for every input when it refuses.
 
 To add or change a round:
@@ -57,11 +60,11 @@ To add or change a round:
 2. Add its entry to `rounds.json`: the texts a player sees, the inputs in the order `ok` takes them, `holds`, some `breaks` and `safe` guesses, and a `why` of at most two sentences.
 3. Run `demo/game/check.sh --round ID`, then `demo/game/check.sh` for all of them.
 
-The game's scores assume ten rounds, so change the ranks in `game-core.js` if the number of rounds changes.
+The game's scores assume ten rounds, so change the ranks in `game-core.js` if the number of rounds changes. The browser test names the scores of whole games, so change those when a round is added or its answer changes.
 
 ## Deploying it
 
-The [Demo workflow](../../.github/workflows/demo.yml) builds the site on every pull request that touches `demo/`, tests the checker, builds the Worker, and keeps the pages as an artifact named `demo-site`. On a push to `main`, it also deploys the site if the repository has a `CLOUDFLARE_API_TOKEN` secret. To set that up:
+The [Demo workflow](../../.github/workflows/demo.yml) builds the site on every pull request that touches `demo/`, tests the checker, plays the game in a browser, builds the Worker, and keeps the pages as an artifact named `demo-site`. On a push to `main`, it also deploys the site if the repository has a `CLOUDFLARE_API_TOKEN` secret. To set that up:
 
 1. In the Cloudflare dashboard, create an API token from the **Edit Cloudflare Workers** template. Limit it to your account and to the `andernet.dev` zone. If a deploy is refused for the container, add the account's **Containers** edit permission to the token.
 2. In the repository's settings on GitHub, add it as the Actions secret `CLOUDFLARE_API_TOKEN`. If the token can see more than one account, also add the Actions variable `CLOUDFLARE_ACCOUNT_ID`.
