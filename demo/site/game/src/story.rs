@@ -4,10 +4,13 @@
 //! Every sentence here must be true in every case its outcome covers, because it is all a
 //! player is told about what AnTT did.
 
+use serde::{Deserialize, Serialize};
+
 use crate::rules::{Bet, TRIES};
 
 /// How a round stands after the referee's reply.
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub enum Outcome {
     /// Bet "always true", and AnTT proved the claim.
     Proved,

@@ -314,3 +314,33 @@ test("Start over asks first", () =>
     await act(page, "restart-yes");
     assert.ok((await roundShown(page, 1)) && (await score(page)) === 0, "Yes starts again at round 1 with 0");
   }));
+
+test("a saved game from an older version starts a fresh game", () =>
+  withGame({}, async (page) => {
+    // What the game's first version, in JavaScript, kept: round 3 with one miss.
+    const old = { screen: "round", index: 2, score: 300, streak: 2, squares: ["🟩", "🟩"], round: { bet: "break", tries: 1, fields: {}, miss: [99], result: null } };
+    for (const saved of [JSON.stringify(old), "{", "null", '{"v":2,"game":{"index":99}}']) {
+      await page.evaluate((s) => sessionStorage.setItem("proof-or-bust", s), saved);
+      await page.reload();
+      await page.waitForSelector('[data-action="start"]');
+      assert.ok((await text(page)).includes("Before you start"), `the rules card is shown for ${saved}`);
+    }
+    assert.deepEqual(page.errors, [], "no errors in the console");
+    await act(page, "start");
+    assert.ok((await roundShown(page, 1)) && (await score(page)) === 0, "a game starts at round 1 with 0");
+  }));
+
+test("a game that cannot be downloaded says so", async () => {
+  const page = await browser.newPage();
+  try {
+    await page.route("**/arcade_bg.wasm", (route) => route.abort());
+    await page.goto(`${BASE}/game`);
+    await page.waitForSelector("#game-failed");
+    assert.ok((await text(page, "#game-failed")).includes("couldn't start"));
+    for (const href of ["/playground", "/tour"]) assert.ok(await page.$(`#game-failed a[href="${href}"]`), `a link to ${href}`);
+    assert.ok(await tidy(page));
+    assert.ok(!(await page.$('[data-action="start"]')), "and there is no game to start");
+  } finally {
+    await page.close();
+  }
+});

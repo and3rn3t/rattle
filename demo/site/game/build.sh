@@ -3,9 +3,10 @@
 # arcade_bg.wasm and arcade.js. demo/site/build.sh runs this, and build.mjs copies the two
 # files beside the pages.
 #
-# Needs Rust (rustup installs the version and the target that rust-toolchain.toml names) and
+# Needs Rust (rustup installs the version and the target that rust-toolchain.toml names);
 # wasm-bindgen's command-line tool, in the same version as the wasm-bindgen crate in
-# Cargo.lock. On Linux x86-64 the tool is downloaded into .tools/ if it is not on PATH.
+# Cargo.lock (on Linux x86-64 it is downloaded into .tools/ if it is not on PATH); and
+# wasm-opt, from the site's node_modules (npm ci in demo/site).
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 version=0.2.130
@@ -36,4 +37,10 @@ fi
 rm -rf "$here/pkg"
 "$tool" --target web --no-typescript --out-name arcade --out-dir "$here/pkg" \
   "$here/target/wasm32-unknown-unknown/release/proof_or_bust.wasm"
+
+# Most of what wasm-bindgen writes is the names of functions, which the page never needs.
+# wasm-opt drops them and makes the rest smaller: about a sixth of the size in all.
+opt=$here/../node_modules/.bin/wasm-opt
+[[ -x $opt ]] || { echo "game/build.sh: wasm-opt is missing: run npm ci in demo/site" >&2; exit 2; }
+"$opt" -Oz "$here/pkg/arcade_bg.wasm" -o "$here/pkg/arcade_bg.wasm"
 echo "game/build.sh: wrote $(cd "$here/pkg" && ls | tr '\n' ' ')to demo/site/game/pkg/"

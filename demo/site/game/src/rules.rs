@@ -1,5 +1,7 @@
 //! The rules of Proof or Bust that need no page: scoring, ranks, and reading a guess.
 
+use serde::{Deserialize, Serialize};
+
 /// The largest number a player may type.
 pub const MAX_GUESS: u32 = 1_000_000;
 /// How many guesses a player gets at a claim they bet they can break.
@@ -20,7 +22,8 @@ const RANKS: [(u32, &str); 5] = [
 ];
 
 /// A player's bet on a claim.
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub enum Bet {
     /// "Always true": no numbers break the claim.
     True,
@@ -29,7 +32,8 @@ pub enum Bet {
 }
 
 /// A finished round's square in the result row.
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub enum Square {
     /// A right bet (and, for a claim that breaks, numbers that broke it).
     Green,

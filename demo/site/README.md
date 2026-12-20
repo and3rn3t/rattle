@@ -5,7 +5,7 @@ A website made from the demo kit's own pages, served at <https://rattle.andernet
 | Page | Made from |
 |---|---|
 | Home | [`pages/index.md`](pages/index.md) |
-| Play | [`pages/game.md`](pages/game.md), [`game.js`](game.js) and [`game-core.js`](game-core.js), with the rounds in [`../game/`](../game/) |
+| Play | [`pages/game.md`](pages/game.md) and the game in [`game/`](game/), a Rust crate compiled to WebAssembly, with the rounds in [`../game/`](../game/) |
 | Watch it run | [`pages/tour.md`](pages/tour.md), the ledger's files, and the tour's output |
 | How it works | [`../HOW_IT_WORKS.md`](../HOW_IT_WORKS.md), with the diagram from [`pipeline.svg`](pipeline.svg) |
 | Exercises | [`../exercises/README.md`](../exercises/README.md), then the exercise files and their solutions |
@@ -20,7 +20,8 @@ demo/site/build.sh     # compiles the game, runs the tour, then writes the pages
                        # demo/site/public/ and the checker's image context to
                        # demo/site/container/context/
 demo/site/container/test.sh   # optional: builds the checker's image and tests it (needs Docker)
-(cd demo/site && npm run test:unit)   # optional: tests the game's scoring
+(cd demo/site/game && cargo test)     # optional: tests the game's rules
+(cd demo/site && npm run test:unit)   # optional: tests the checks that stop the build
 (cd demo/site && npm run test:e2e)    # optional: plays the game in a browser (needs Docker and a Chromium)
 ```
 
@@ -48,7 +49,7 @@ Proof or Bust (`/game`) is ten rounds. Each round is one AnTT file in [`../game/
 
 | Part | File | What it does |
 |---|---|---|
-| The page | [`game.js`](game.js), [`game-core.js`](game-core.js) | Shows a round, sends `{round, guess}` to `/api/play`, and keeps the score. The page holds each round's story, code and claim, and nothing about its answer: the build stops if an answer gets into it. The scoring rules are in `game-core.js`, with tests in [`test/`](test/). |
+| The page | [`game/`](game/), loaded by [`game-boot.js`](game-boot.js) | Shows a round, sends `{round, guess}` to `/api/play`, and keeps the score. It is written in Rust with [Leptos](https://leptos.dev) and compiled to WebAssembly. The page holds each round's story, code and claim, and nothing about its answer: the build stops if an answer gets into the page or the compiled game. The scoring rules are in [`game/src/rules.rs`](game/src/rules.rs), tested with `cargo test`. |
 | The referee | [`../game/play.py`](../game/play.py), used by [`container/server.py`](container/server.py) | Runs AnTT on the round's file. If AnTT proves `claim`, the claim always holds. If it refuses, the claim breaks, and AnTT prints numbers that break it. A guess is added to the file as one more theorem, which says `ok` is false for those numbers, so AnTT accepts it exactly when the guess breaks the claim. |
 
 [`test/e2e/`](test/e2e/) plays whole games in Chromium against the built pages and the checker's container, so every answer in it comes from AnTT: a perfect game, a game of wrong bets, misses, a referee that fails, the keyboard alone, a phone. Run it with `npm run test:e2e`, after `build.sh`. It needs Docker and Playwright's Chromium (`npx playwright install chromium`, or set `CHROMIUM` to the path of another one). In it, [`serve.mjs`](test/e2e/serve.mjs) stands in for the Worker, so the Worker's own rules, such as the rate limits, are not covered.
@@ -61,7 +62,7 @@ To add or change a round:
 2. Add its entry to `rounds.json`: the texts a player sees, the inputs in the order `ok` takes them, `holds`, some `breaks` and `safe` guesses, and a `why` of at most two sentences.
 3. Run `demo/game/check.sh --round ID`, then `demo/game/check.sh` for all of them.
 
-The game's scores assume ten rounds, so change the ranks in `game-core.js` if the number of rounds changes. The browser test names the scores of whole games, so change those when a round is added or its answer changes.
+The game's scores assume ten rounds, so change the ranks in `game/src/rules.rs` if the number of rounds changes. The browser test names the scores of whole games, so change those when a round is added or its answer changes.
 
 ## Deploying it
 

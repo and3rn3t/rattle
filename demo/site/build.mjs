@@ -258,15 +258,16 @@ const gameRounds = () => JSON.parse(fs.readFileSync(path.join(root, "demo/game/r
 const gamePkg = path.join(here, "game/pkg");
 const gameFiles = ["arcade_bg.wasm", "arcade.js"];
 
-// The game's container, and what game.js shows of each round before the referee answers. The
-// answers, the explanations and the AnTT files stay on the server (/api/play sends them).
+// The game's container, and what the game (game/, loaded by game-boot.js) shows of each round
+// before the referee answers. The answers, the explanations and the AnTT files stay on the
+// server (/api/play sends them).
 function game() {
   const shown = gameRounds().map(({ id, picture, title, story, code, claim, inputs }) => ({ id, picture, title, story, code, claim, inputs }));
   const json = JSON.stringify(shown).replace(/</g, "\\u003c");
-  return oneLine(`<div class="game" id="game"></div>
+  return oneLine(`<div class="game" id="game"><div class="stage"><p class="loading">Loading the game…</p></div></div>
 <noscript><p>The game needs JavaScript.</p></noscript>
 <script type="application/json" id="game-data">${json}</script>
-<script type="module" src="/game.js"></script>`);
+<script type="module" src="/game-boot.js"></script>`);
 }
 
 // Stops the build if `text`, the game's page or a file of the compiled game, gives an answer
@@ -411,7 +412,7 @@ function main() {
     path.join(out, "404.html"),
     layout(notFound, "Not found", `<h1>Not found</h1>\n<p>There is no page here. Try <a href="/">the start</a>.</p>`),
   );
-  for (const f of ["style.css", "playground.js", "game.js", "game-core.js"]) fs.copyFileSync(path.join(here, f), path.join(out, f));
+  for (const f of ["style.css", "playground.js", "game-boot.js"]) fs.copyFileSync(path.join(here, f), path.join(out, f));
   // The compiled game, beside the pages. It must hold no answer either, and stay small.
   fs.mkdirSync(path.join(out, "arcade"));
   for (const f of gameFiles) {
