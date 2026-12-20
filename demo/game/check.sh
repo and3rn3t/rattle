@@ -15,7 +15,11 @@ antt=$root/antt/target/release/antt
 [[ -x $antt ]] || { echo "AnTT is not built yet: run demo/setup.sh" >&2; exit 2; }
 
 only=
-[[ ${1:-} == --round ]] && only=${2:?--round needs an id}
+case ${1:-} in
+  "") ;;
+  --round) only=${2:?--round needs an id} ;;
+  *) echo "usage: demo/game/check.sh [--round ID]" >&2; exit 2 ;;
+esac
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

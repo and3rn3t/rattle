@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Builds the checker's image and checks that it gives the right verdicts. For the playground:
 # an exercise as it starts is unfinished, a solution is solved, exercise 5 as it starts is
-# refused, and a bad request is refused. For the game: rounds that hold and break, right and
-# wrong guesses, and guesses that are not whole numbers from 0 to 1,000,000.
+# refused, and a bad request is refused, with a reason for one that is too long. For the game:
+# rounds that hold and break, right and wrong guesses, and guesses that are not whole numbers
+# from 0 to 1,000,000.
 # Needs Docker, and the context from prepare.sh (build.sh makes it).
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -49,6 +50,15 @@ for name, exercise, source, want_status, verdict in [
     status, body = post("/check", {"exercise": exercise, "source": source})
     report(status == want_status and body.get("verdict") == verdict, name, status, body,
            body.get("verdict") or body.get("error"))
+
+# A request that is too long says what was too long.
+for name, path, req, want in [
+    ("a file that is far too long", "/check", {"exercise": "E1_Compute", "source": "x" * 50_000},
+     "The file is too long: the limit is 20000 bytes."),
+    ("a game request that is too long", "/play", {"round": "r01_xp", "guess": [0] * 2000}, "The request is too long."),
+]:
+    status, body = post(path, req)
+    report(status == 413 and body.get("error") == want, name, status, body, body.get("error"))
 
 # The game: /play. A round's answer, why and source come back; a quick answer matters here.
 for name, req, want_status, want in [

@@ -86,7 +86,8 @@ export default {
       if (!request.headers.get("content-type")?.startsWith("application/json"))
         return json(415, { error: "Send JSON." });
       body = await request.text();
-      if (body.length > MAX_BODY) return json(413, { error: "That is too long." });
+      if (body.length > MAX_BODY)
+        return json(413, { error: route === "/check" ? "The file is too long." : "The request is too long." });
     }
 
     // Any container can check any file, so pick one at random.

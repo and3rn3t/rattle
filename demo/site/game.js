@@ -1,12 +1,13 @@
 // Proof or Bust: the page at /game. The rounds' texts are in the page; every answer comes
 // from /api/play, where the real AnTT referees. The rules for scoring are in game-core.js.
-import { MAX_GUESS, parseGuess, rank, scoreRound, shareText } from "./game-core.js";
+import { MAX_GUESS, describeSquares, parseGuess, rank, scoreRound, shareText } from "./game-core.js";
 
 const rounds = JSON.parse(document.getElementById("game-data").textContent);
 const root = document.getElementById("game");
 const SAVED = "proof-or-bust"; // this game, in sessionStorage
 const BEST = "proof-or-bust:best"; // the best score, in localStorage
 const TRIES = 3;
+const ANSWER_WITHIN_MS = 30_000; // how long to wait for the referee before giving up
 
 const freshRound = () => ({ bet: null, tries: 0, fields: {}, miss: null, result: null });
 const freshGame = () => ({ screen: "rules", index: 0, score: 0, streak: 0, squares: [], round: freshRound() });
@@ -15,6 +16,7 @@ let state = load();
 let busy = false; // a request to the referee is running
 let problem = null; // why the last request failed
 let fieldErrors = {};
+let askingRestart = false; // "Start over?" is showing
 // After the screen changes, clicks are ignored until this time, so that the second tap of a
 // double tap does not press whatever has just appeared under the finger.
 let quietUntil = 0;
@@ -78,7 +80,7 @@ function render(focus) {
   save();
   if (focus) quietUntil = performance.now() + QUIET_MS;
   const screen = { rules: rulesScreen, round: roundScreen, end: endScreen }[state.screen]();
-  root.replaceChildren(...screen);
+  root.replaceChildren(...screen.filter(Boolean)); // a screen's list may hold null for a part it leaves out
   if (focus) root.querySelector(focus)?.focus();
 }
 
@@ -118,7 +120,7 @@ function roundScreen() {
     h("pre", { class: "code rule" }, rnd.code),
     h("p", { class: "claim" }, h("span", { class: "label" }, "The claim"), rnd.claim),
   ];
-  if (r.result) return [...parts, ...reveal(rnd, r)];
+  if (r.result) return [...parts, ...reveal(rnd, r), startOver()];
 
   if (r.bet !== "break") {
     parts.push(h("div", { class: "bets" },
@@ -134,8 +136,20 @@ function roundScreen() {
     parts.push(guessForm(rnd, r));
   }
   if (busy) parts.push(h("p", { class: "dim", role: "status" }, "Asking the referee… The first answer in a while can take a few seconds."));
-  if (problem) parts.push(h("p", { class: "outcome bad", id: "game-error", role: "alert" }, problem));
+  if (problem) parts.push(h("p", { class: "outcome bad", id: "game-error", role: "alert", tabindex: "-1" }, problem));
+  parts.push(startOver());
   return parts;
+}
+
+// "Start over", which asks before it throws the score away.
+function startOver() {
+  if (!askingRestart)
+    return h("p", { class: "restart" },
+      button("start-over", "Start over", () => { askingRestart = true; render('[data-action="restart-no"]'); }, "quiet"));
+  return h("p", { class: "restart", role: "group", "aria-label": "Start over" },
+    "Start over? You will lose this game's score. ",
+    button("restart-yes", "Yes, start over", start),
+    button("restart-no", "No, keep playing", () => { askingRestart = false; render('[data-action="start-over"]'); }));
 }
 
 function guessForm(rnd, r) {
@@ -157,7 +171,7 @@ function guessForm(rnd, r) {
     h("div", { class: "fields" }, fields),
     h("p", { class: "actions" },
       h("button", { type: "submit", class: "primary", data: { action: "check" }, disabled: busy }, "Check it"),
-      r.tries === 0 ? button("change-bet", "Change my bet", () => { r.bet = null; fieldErrors = {}; render('[data-action="bet-true"]'); }) : null));
+      r.tries === 0 ? button("change-bet", "Change my bet", () => { r.bet = null; fieldErrors = {}; problem = null; render('[data-action="bet-true"]'); }) : null));
 }
 
 // "Health = 3, Damage = 5", from a list of numbers or from AnTT's values by name. AnTT prints
@@ -184,15 +198,20 @@ function reveal(rnd, r) {
   const res = r.result;
   const [cls, title, text] = OUTCOMES[res.outcome];
   const last = state.index === rounds.length - 1;
+  const missed = res.outcome === "out-of-tries";
+  const yours = res.guess ? h("p", {}, h("span", { class: "label" }, missed ? "Your last try" : "Your numbers"), describe(rnd, res.guess)) : null;
+  const antts = res.values ? h("p", {}, h("span", { class: "label" }, "AnTT's numbers"), describe(rnd, res.values)) : null;
+  // "Here are numbers that do it" is about AnTT's, so those come first after three misses.
+  const numbers = missed ? [antts, yours] : [yours, antts];
   return [
     h("p", { class: `outcome ${cls}`, id: "game-outcome", tabindex: "-1", data: { outcome: res.outcome, tries: r.tries } },
       h("b", {}, `${title} `), text, " ",
       h("span", { class: "points" }, res.points ? `+${res.points} points` : "No points")),
-    res.guess ? h("p", {}, h("span", { class: "label" }, "Your numbers"), describe(rnd, res.guess)) : null,
-    res.values ? h("p", {}, h("span", { class: "label" }, "AnTT's numbers"), describe(rnd, res.values)) : null,
+    ...numbers,
     h("p", { class: "why" }, h("span", { class: "label" }, "Why"), res.why),
     h("details", {}, h("summary", {}, "Show the real AnTT"),
-      h("p", { class: "dim" }, "This is the file the referee checked. ", h("code", {}, "claim"), " is what it proved or refused."),
+      h("p", { class: "dim" }, "This is the round's file. ", h("code", {}, "claim"), " is what the referee proved or refused.",
+        res.guess ? " To check your numbers, it added a theorem at the end that says they break the claim." : null),
       h("pre", { class: "code" }, res.source)),
     h("p", { class: "actions" }, button("next", last ? "See your score" : "Next round", next, "primary")),
   ];
@@ -207,7 +226,7 @@ function endScreen() {
       h("h2", { tabindex: "-1" }, "Game over"),
       h("p", { class: "total", id: "game-total" }, `${total} points`),
       h("p", { class: "rank", id: "game-rank" }, rank(total)),
-      h("p", { class: "squares", "aria-label": "Your ten rounds" }, state.squares.join("")),
+      h("p", { class: "squares", role: "img", "aria-label": describeSquares(state.squares) }, state.squares.join("")),
       h("p", { class: "dim" }, "🟩 right, 🟨 right bet but the numbers missed, 🟥 wrong bet. ",
         total >= record ? "That is your best score." : `Your best score is ${record}.`),
       h("p", { class: "actions" },
@@ -223,6 +242,7 @@ function endScreen() {
 
 function start() {
   state = { ...freshGame(), screen: "round" };
+  askingRestart = false;
   problem = null;
   fieldErrors = {};
   render("#game-title");
@@ -263,9 +283,12 @@ async function referee(guess) {
   problem = null;
   render();
   let answer = null;
+  const giveUp = new AbortController();
+  const timer = setTimeout(() => giveUp.abort(), ANSWER_WITHIN_MS);
   try {
     const response = await fetch("/api/play", {
       method: "POST",
+      signal: giveUp.signal,
       headers: { "content-type": "application/json" },
       body: JSON.stringify(guess ? { round: rnd.id, guess, final: r.tries + 1 >= TRIES } : { round: rnd.id }),
     });
@@ -273,8 +296,9 @@ async function referee(guess) {
     if (response.ok && body && (body.claim === "proved" || body.claim === "broken")) answer = body;
     else if (response.status === 429) problem = "That was a lot of checks in a minute. Wait a moment, then try again.";
   } catch {
-    // No answer: the message below.
+    // No answer, or none in time: the message below.
   }
+  clearTimeout(timer);
   busy = false;
   if (!answer) {
     problem ??= "The referee didn't answer. Try again.";
@@ -307,6 +331,7 @@ function next() {
   state.index += 1;
   state.round = freshRound();
   fieldErrors = {};
+  askingRestart = false;
   problem = null;
   render("#game-title");
 }

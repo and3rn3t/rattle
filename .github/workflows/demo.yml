@@ -1,12 +1,12 @@
 # Checks that the demo kit still works: demo/setup.sh builds AnTT, part 1 of demo/tour.sh
 # accepts demo/ledger and refuses demo/ledger-broken, the AnTT exercises' self-test passes,
-# and AnTT agrees with every answer the game's rounds claim. Part 2 of the tour needs the rattle compiler, which takes hours to build, so it
-# is skipped here.
+# and AnTT agrees with every answer the game's rounds claim. Part 2 of the tour needs the
+# rattle compiler, which takes hours to build, so it is skipped here.
 #
-# It also builds the demo website (demo/site) from the tour's real output, with the
-# Worker and the checker container behind the playground and the game, and tests them. On a push to main, it
-# deploys the site to Cloudflare if the repository has a CLOUDFLARE_API_TOKEN secret, and skips
-# that step otherwise. demo/site/README.md says how to make the token.
+# It also builds the demo website (demo/site) from the tour's real output, with the Worker
+# and the checker container behind the playground and the game, and tests them. On a push to
+# main, it deploys the site to Cloudflare if the repository has a CLOUDFLARE_API_TOKEN secret,
+# and skips that step otherwise. demo/site/README.md says how to make the token.
 name: Demo
 
 on:

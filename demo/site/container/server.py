@@ -189,13 +189,19 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(404, {"error": "not found"})
 
     def do_POST(self) -> None:
-        routes = {"/check": (MAX_SOURCE * 2 + 1000, self.check_request), "/play": (2000, self.play_request)}
+        # For each route: the most bytes a request may have, what to say about a longer one,
+        # and what reads it.
+        routes = {
+            "/check": (MAX_SOURCE * 2 + 1000, f"The file is too long: the limit is {MAX_SOURCE} bytes.",
+                       self.check_request),
+            "/play": (2000, "The request is too long.", self.play_request),
+        }
         if self.path not in routes:
             return self.reply(404, {"error": "not found"})
-        limit, parse = routes[self.path]
+        limit, too_long, parse = routes[self.path]
         length = int(self.headers.get("Content-Length") or 0)
         if length > limit:
-            return self.reply(413, {"error": "The request is too long."})
+            return self.reply(413, {"error": too_long})
         try:
             req = json.loads(self.rfile.read(length))
             if not isinstance(req, dict):

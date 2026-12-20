@@ -1,7 +1,7 @@
-// Tests for the game's rules: node --test test/
+// Tests for the game's rules: npm run test:unit
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseGuess, rank, scoreRound, shareText } from "../game-core.js";
+import { describeSquares, parseGuess, rank, scoreRound, shareText } from "../game-core.js";
 
 const round = (o) => scoreRound({ tries: 1, broke: false, streak: 0, ...o });
 
@@ -63,5 +63,19 @@ test("the result to share has the score, the rank, the squares and the address",
   assert.equal(
     shareText(["🟩", "🟥"], 100),
     "Proof or Bust: 100 points (Button Masher)\n🟩🟥\nhttps://rattle.andernet.dev/game",
+  );
+});
+
+test("a guess may be typed with commas between the thousands", () => {
+  assert.deepEqual(
+    ["1,000", "1,000,000", "12,345", "1,00", ",5", "1,0000", "1,000,001", "1,,000"].map(parseGuess),
+    [1000, 1000000, 12345, null, null, null, null, null],
+  );
+});
+
+test("the squares are described in words for a screen reader", () => {
+  assert.equal(
+    describeSquares(["🟩", "🟨", "🟥"]),
+    "Round 1: right. Round 2: right bet, but the numbers missed. Round 3: wrong bet.",
   );
 });

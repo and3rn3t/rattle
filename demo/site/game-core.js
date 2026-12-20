@@ -44,10 +44,20 @@ export function shareText(squares, total) {
   return `Proof or Bust: ${total} points (${rank(total)})\n${squares.join("")}\nhttps://rattle.andernet.dev/game`;
 }
 
-/** A guess field's text as a whole number from 0 to MAX_GUESS, or null if it is not one. */
+/**
+ * A guess field's text as a whole number from 0 to MAX_GUESS, or null if it is not one.
+ * Commas between the thousands are allowed: "1,000".
+ */
 export function parseGuess(text) {
   const t = text.trim();
-  if (!/^\d{1,7}$/.test(t)) return null;
-  const n = Number(t);
+  if (!/^(\d{1,7}|\d{1,3}(,\d{3}){1,2})$/.test(t)) return null;
+  const n = Number(t.replaceAll(",", ""));
   return n <= MAX_GUESS ? n : null;
+}
+
+const SQUARE_NAMES = { "🟩": "right", "🟨": "right bet, but the numbers missed", "🟥": "wrong bet" };
+
+/** The result row in words, for a screen reader. */
+export function describeSquares(squares) {
+  return squares.map((square, i) => `Round ${i + 1}: ${SQUARE_NAMES[square]}.`).join(" ");
 }

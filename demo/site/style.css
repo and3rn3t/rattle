@@ -179,6 +179,8 @@ footer a { color: inherit; }
 .game button:disabled { opacity: 0.6; cursor: progress; }
 .game button:focus-visible, .game input:focus-visible, .game summary:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
 .game .bets, .game .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.game .restart { margin-top: 2rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; color: var(--muted); }
+.game button.quiet { border-color: transparent; background: none; color: var(--muted); text-decoration: underline; padding-left: 0; }
 .game .bets button { flex: 1 1 12rem; font-size: 1.1rem; padding: 0.9rem 1rem; }
 .game .fields { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; margin-bottom: 1rem; }
 .game .field { display: flex; flex-direction: column; gap: 0.25rem; flex: 1 1 9rem; max-width: 16rem; }
