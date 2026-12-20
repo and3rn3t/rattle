@@ -15,6 +15,11 @@ let state = load();
 let busy = false; // a request to the referee is running
 let problem = null; // why the last request failed
 let fieldErrors = {};
+// After the screen changes, clicks are ignored until this time, so that the second tap of a
+// double tap does not press whatever has just appeared under the finger.
+let quietUntil = 0;
+const QUIET_MS = 400;
+const settled = () => performance.now() >= quietUntil;
 
 function load() {
   try {
@@ -34,7 +39,22 @@ function save() {
   }
 }
 
-const best = () => Number(localStorage.getItem(BEST)) || 0;
+// The best score. A browser can refuse storage; then there is no best score to show or keep.
+function best() {
+  try {
+    return Number(localStorage.getItem(BEST)) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+function keepBest(score) {
+  try {
+    if (score > best()) localStorage.setItem(BEST, String(score));
+  } catch {
+    // Not kept.
+  }
+}
 
 // --- Building the page ---------------------------------------------------------------------
 
@@ -51,10 +71,12 @@ function h(tag, attrs = {}, ...children) {
 }
 
 const button = (action, label, fn, cls = "") =>
-  h("button", { type: "button", class: cls, data: { action }, disabled: busy, on: { click: fn } }, label);
+  h("button", { type: "button", class: cls, data: { action }, disabled: busy, on: { click: (ev) => settled() && fn(ev) } }, label);
 
+// Draws the screen for the state. `focus` names what to focus on a screen that has changed.
 function render(focus) {
   save();
+  if (focus) quietUntil = performance.now() + QUIET_MS;
   const screen = { rules: rulesScreen, round: roundScreen, end: endScreen }[state.screen]();
   root.replaceChildren(...screen);
   if (focus) root.querySelector(focus)?.focus();
@@ -130,7 +152,7 @@ function guessForm(rnd, r) {
       }),
       error ? h("span", { class: "field-error", id: `${id}-error` }, error) : null);
   });
-  return h("form", { class: "guess", novalidate: true, on: { submit: (ev) => { ev.preventDefault(); check(); } } },
+  return h("form", { class: "guess", novalidate: true, on: { submit: (ev) => { ev.preventDefault(); if (settled()) check(); } } },
     h("p", {}, "Type numbers that break the claim:"),
     h("div", { class: "fields" }, fields),
     h("p", { class: "actions" },
@@ -138,12 +160,14 @@ function guessForm(rnd, r) {
       r.tries === 0 ? button("change-bet", "Change my bet", () => { r.bet = null; fieldErrors = {}; render('[data-action="bet-true"]'); }) : null));
 }
 
-// "Health = 3, Damage = 5", from a list of numbers or from AnTT's values by name.
+// "Health = 3, Damage = 5", from a list of numbers or from AnTT's values by name. AnTT prints
+// a value for every input of the rounds here (demo/game/check.sh makes sure), so "not shown"
+// is only for a reply that lacks one.
 function describe(rnd, numbers) {
   return rnd.inputs
     .map((input, i) => {
       const n = Array.isArray(numbers) ? numbers[i] : numbers[input.name];
-      return `${input.label} = ${n == null ? "any number" : n}`;
+      return `${input.label} = ${n == null ? "not shown" : n}`;
     })
     .join(", ");
 }
@@ -277,7 +301,7 @@ async function referee(guess) {
 function next() {
   if (state.index === rounds.length - 1) {
     state.screen = "end";
-    if (state.score > best()) localStorage.setItem(BEST, String(state.score));
+    keepBest(state.score);
     return render("h2");
   }
   state.index += 1;

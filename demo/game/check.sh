@@ -6,7 +6,8 @@
 #
 # For each round in rounds.json it checks that: AnTT's verdict on the claim is the one listed
 # (`holds`); every guess under `breaks` is judged right and every one under `safe` is judged
-# wrong; the values AnTT itself prints break the claim; and the "why" is at most two sentences.
+# wrong; AnTT prints a value for every input when it refuses the claim, and those values break
+# it; and the "why" is at most two sentences.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
@@ -72,8 +73,13 @@ def problems(rnd):
             if got.get("guess") != want:
                 bad.append(f"{kind} {guess} is judged {got.get('guess') or got.get('error')}, not {want}")
     if answer["claim"] == "broken":
-        own = [answer["values"][i["name"]] or 0 for i in rnd["inputs"]]
-        if referee(rnd, own)[0].get("guess") != "right":
+        # AnTT prints at most twelve values, so a long rule can push an input's value out, and
+        # then the page could not show a full set of numbers that break the claim.
+        own = [answer["values"][i["name"]] for i in rnd["inputs"]]
+        missing = [i["name"] for i, value in zip(rnd["inputs"], own) if value is None]
+        if missing:
+            bad.append(f"AnTT prints no value for {', '.join(missing)}: check the names, or make the rule shorter")
+        elif referee(rnd, own)[0].get("guess") != "right":
             bad.append(f"AnTT's own values {answer['values']} are not judged right")
     if len(re.findall(r"[.!?](?:\s|$)", rnd["why"])) > 2:
         bad.append("the `why` is longer than two sentences")

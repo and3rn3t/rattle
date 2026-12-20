@@ -49,7 +49,7 @@ Proof or Bust (`/game`) is ten rounds. Each round is one AnTT file in [`../game/
 | The page | [`game.js`](game.js), [`game-core.js`](game-core.js) | Shows a round, sends `{round, guess}` to `/api/play`, and keeps the score. The page holds each round's story, code and claim, and nothing about its answer: the build stops if an answer gets into it. The scoring rules are in `game-core.js`, with tests in [`test/`](test/). |
 | The referee | [`../game/play.py`](../game/play.py), used by [`container/server.py`](container/server.py) | Runs AnTT on the round's file. If AnTT proves `claim`, the claim always holds. If it refuses, the claim breaks, and AnTT prints numbers that break it. A guess is added to the file as one more theorem, which says `ok` is false for those numbers, so AnTT accepts it exactly when the guess breaks the claim. |
 
-So the game never states an answer of its own. The "why" under a result is the one hand-written part, and [`../game/check.sh`](../game/check.sh) keeps it honest: it runs every round through AnTT and fails unless AnTT's verdict matches `holds`, every guess listed under `breaks` breaks the claim, and none under `safe` does.
+So the game never states an answer of its own. The "why" under a result is the one hand-written part, and [`../game/check.sh`](../game/check.sh) keeps it honest: it runs every round through AnTT and fails unless AnTT's verdict matches `holds`, every guess listed under `breaks` breaks the claim, none under `safe` does, and AnTT prints a value for every input when it refuses.
 
 To add or change a round:
 
