@@ -467,6 +467,24 @@ const STORY = {
   },
 };
 
+/** How many lines of the claim's words the mark on its card (crack or shield) is drawn across. */
+const wordsUnderTheMark = (page) =>
+  page.evaluate(() => {
+    const mark = document.querySelector("#game .claim .mark");
+    if (!mark) return 0;
+    const box = mark.getBoundingClientRect();
+    const words = document.createTreeWalker(document.querySelector("#game .claim"), NodeFilter.SHOW_TEXT);
+    let lines = 0;
+    for (let node; (node = words.nextNode()); ) {
+      if (mark.contains(node)) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const line of range.getClientRects())
+        if (line.right > box.left && line.left < box.right && line.bottom > box.top && line.top < box.bottom) lines += 1;
+    }
+    return lines;
+  });
+
 /** Checks a result's stamp, mark and strip against STORY. */
 async function tellsItsStory(page, key) {
   const story = STORY[key];
@@ -475,6 +493,7 @@ async function tellsItsStory(page, key) {
   assert.equal(await page.getAttribute("#game .stamp", "aria-hidden"), "true");
   assert.equal(await page.getAttribute("#game .claim", "data-mark"), story.mark, `${key}: the mark on the claim's card`);
   assert.equal(await page.$eval("#game .claim", (el) => el.classList.contains("shake")), story.shake, `${key}: a wrong bet shakes the card`);
+  assert.equal(await wordsUnderTheMark(page), 0, `${key}: the mark is beside the claim's words, not across them`);
   assert.equal(await page.getAttribute("#game .numberline", "data-line"), story.line, `${key}: the number line`);
   assert.equal(await page.getAttribute("#game .numberline", "aria-hidden"), "true");
   assert.ok((await text(page, "#strip-bet")).includes(story.bet), `${key}: step 1 names the bet`);
@@ -691,6 +710,7 @@ const fits = async (page, where) => {
   // page: it is cut off. That shows as the screen's content being wider than the screen.
   const cutOff = await page.$eval("#game .screen", (el) => el.scrollWidth - el.clientWidth);
   assert.ok(cutOff <= 0, `nothing is cut off at the stage's edge ${where} (${cutOff} px too wide)`);
+  assert.equal(await wordsUnderTheMark(page), 0, `the mark on the claim's card is beside its words ${where}`);
 };
 /** Checks that the guess fields bring up the number keys and do not make Safari zoom in. */
 async function fieldsSuitAPhone(page, round) {

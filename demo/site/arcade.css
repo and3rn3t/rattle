@@ -209,17 +209,27 @@
 .game .stamp[data-tone="bad"] { color: var(--pink); border-style: dashed; box-shadow: 0 0 16px rgb(251 77 138 / 0.33), inset 0 0 10px rgb(251 77 138 / 0.2); }
 .game .stamp[data-tone="mid"] { border-style: double; border-width: 5px; }
 
-/* What AnTT ruled, on the claim's own card: a crack through a claim it refused, a shield on
-   one it proved. Both sit behind the words. */
-.game .claim > :not(.mark) { position: relative; z-index: 1; }
+/* What AnTT ruled, on the claim's own card: a crack down a claim it refused, a shield on
+   one it proved. Each has a column of its own at the card's right edge, so that it is
+   never drawn across the words. The crack is stretched to the card's height, whatever
+   that is, and its line keeps one thickness. */
+.game .claim[data-mark] { padding-right: 3.4rem; }
 .game .claim[data-mark="crack"] { border-color: var(--pink); }
-.game .claim[data-mark="shield"] { border-color: var(--green); padding-right: 3.4rem; }
+.game .claim[data-mark="shield"] { border-color: var(--green); }
 .game .mark { position: absolute; pointer-events: none; }
 .game .mark svg { display: block; width: 100%; height: 100%; fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.game .crack { top: 0; bottom: 0; right: 24%; aspect-ratio: 44 / 70; }
-.game .crack path { stroke: var(--pink); stroke-width: 2.5; filter: drop-shadow(0 0 4px var(--pink)); }
+.game .crack { top: 0; bottom: 0; right: 0.5rem; width: 2.4rem; }
+.game .crack path { stroke: var(--pink); stroke-width: 2.5; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 4px var(--pink)); }
 .game .shield { right: 0.7rem; top: 50%; width: 2.2rem; height: 2.2rem; margin-top: -1.1rem; filter: drop-shadow(0 0 6px rgb(74 222 128 / 0.7)); }
 .game .shield path { stroke: var(--green); stroke-width: 2; }
+/* On a phone the mark's column is narrower, to leave the words more room. If one word is
+   still wider than the room it has, it breaks: it does not run under the mark. */
+.game .claim { overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .game .claim[data-mark] { padding-right: 2.3rem; }
+  .game .crack { right: 0.3rem; width: 1.6rem; }
+  .game .shield { right: 0.4rem; width: 1.6rem; height: 1.6rem; margin-top: -0.8rem; }
+}
 
 /* The strip: three steps that say what the referee did. */
 .game .strip { display: grid; gap: 0.5rem; margin: 0.8rem 0; padding: 0; list-style: none; counter-reset: step; }
@@ -328,7 +338,9 @@
     animation-timing-function: linear(0, 0.36 9%, 0.87 20%, 1.08 28%, 1.13 35%, 1.08 46%, 1.01 62%, 0.99 75%, 1);
   }
   @keyframes thump { from { opacity: 0; transform: rotate(-22deg) scale(2.6); } 20% { opacity: 1; } }
-  .game .crack path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: hop 0.35s 0.15s ease-out forwards; }
+  /* The crack runs down the card: it is uncovered from the top. */
+  .game .crack { animation: split 0.35s 0.15s ease-out backwards; }
+  @keyframes split { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
   .game .shield { animation: pop 0.4s 0.1s both; }
   .game .shake { animation: shake 0.4s; }
   @keyframes shake {

@@ -14,13 +14,14 @@ pub fn Flame() -> impl IntoView {
     }
 }
 
-/// On the card of a claim that AnTT refused: a crack from top to bottom, behind the words.
+/// On the card of a claim that AnTT refused: a crack from top to bottom, beside the words.
+/// The drawing is stretched to the card's height.
 #[component]
 pub fn Crack() -> impl IntoView {
     view! {
         <span class="mark crack" aria-hidden="true">
-            <svg viewBox="0 0 44 70">
-                <path pathLength="1" d="M40 0l-14 18 12 8-20 16 10 9-16 19" />
+            <svg viewBox="0 0 44 70" preserveAspectRatio="none">
+                <path d="M40 0l-14 18 12 8-20 16 10 9-16 19" />
             </svg>
         </span>
     }
