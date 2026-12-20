@@ -880,3 +880,40 @@ test("a short game plays in WebKit, Safari's engine", { skip: process.env.WEBKIT
     await safari.close();
   }
 });
+
+// --- Under the game ------------------------------------------------------------------------
+
+test("the page explains itself under the game", () =>
+  withGame({ viewport: { width: 390, height: 800 } }, async (page) => {
+    assert.equal(await page.$eval("#game-built", (el) => el.open), false, "the panel is closed at first");
+    assert.ok(!(await page.$("#game #game-built")), "and is the page's own, not the game's");
+    await page.click("#game-built summary");
+    const says = await text(page, "#game-built");
+    assert.ok(says.includes("Leptos") && says.includes("WebAssembly"), "it names what the game is written in");
+    assert.match(says, /about \d+ KB to download/, "and what it weighs");
+    assert.ok(await page.$('#game-built a[href="https://github.com/and3rn3t/rattle/tree/main/demo/site/game"]'), "a link to the source");
+    const small = await page.$$eval("#game-built summary, #game-built input", (all) =>
+      all.map((el) => el.getBoundingClientRect()).filter((box) => box.width < 43.99 || box.height < 43.99).map((box) => `${Math.round(box.width)} by ${Math.round(box.height)}`),
+    );
+    assert.deepEqual(small, [], "its summary and its switch are at least 44 by 44");
+
+    assert.ok(await page.$eval("#fx-readout", (el) => el.hidden), "the readout is hidden at first");
+    await page.check("#fx-readout-switch");
+    await page.waitForFunction(() => {
+      const readout = document.querySelector("#fx-readout");
+      return !readout.hidden && /^\d+ fps · \d+ particles$/.test(readout.textContent) && !readout.textContent.startsWith("0 fps");
+    });
+    assert.ok(await page.isVisible("#fx-readout"), "the switch shows frames per second and live particles");
+    assert.equal(await page.getAttribute("#fx-readout", "aria-hidden"), "true");
+    await page.uncheck("#fx-readout-switch");
+    await page.waitForFunction(() => document.querySelector("#fx-readout").hidden);
+
+    const panels = await page.$$eval(".panels figure", (all) =>
+      all.map((figure) => ({ drawing: figure.querySelector("svg")?.getAttribute("aria-hidden"), caption: figure.querySelector("figcaption")?.textContent ?? "" })),
+    );
+    assert.equal(panels.length, 3, "the referee is explained in three panels");
+    for (const panel of panels) assert.ok(panel.drawing === "true" && panel.caption.length > 40, "each has a drawing and its sentence");
+    assert.ok(panels[0].caption.includes("A test can only try some numbers"));
+    assert.ok(await noSidewaysScroll(page), "nothing scrolls sideways at 390 px");
+    assert.deepEqual(page.errors, []);
+  }));

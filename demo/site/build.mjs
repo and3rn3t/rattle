@@ -267,7 +267,20 @@ function game() {
   return oneLine(`<div class="game" id="game"><div class="stage"><p class="loading">Loading the game…</p></div></div>
 <noscript><p>The game needs JavaScript.</p></noscript>
 <script type="application/json" id="game-data">${json}</script>
-<script type="module" src="/game-boot.js"></script>`);
+<script type="module" src="/game-boot.js"></script>
+${builtPanel(gameSize(gamePkg))}`);
+}
+
+// A panel under the game that says how it is built, for a reader who wants to know. It is the
+// page's own markup, so it is there even where the game could not start. `bytes` is what the
+// compiled game weighs, compressed. The game listens to the switch (game/src/lib.rs).
+export function builtPanel(bytes) {
+  const repo = "https://github.com/and3rn3t/rattle/tree/main/demo";
+  return oneLine(`<details class="built" id="game-built"><summary>How this game is built</summary>
+<p>This game is written in Rust with Leptos and compiled to WebAssembly: about ${Math.round(bytes / 1024)} KB to download. The grid behind it is a shader running on your graphics card. The sparks are a small physics simulation, also in Rust. The referee is AnTT, a real proof checker, running on the server; nothing about a round's answer is in this page.</p>
+<p>You can read <a href="${repo}/site/game">the game's source</a> and <a href="${repo}/game">the ten rounds</a> the referee checks.</p>
+<p><label class="switch"><input type="checkbox" role="switch" id="fx-readout-switch"> Show frames per second and live particles</label></p>
+</details>`);
 }
 
 // Stops the build if `text`, the game's page or a file of the compiled game, gives an answer
@@ -292,7 +305,6 @@ export function gameSize(pkgDir) {
   return gameFiles.reduce((sum, f) => sum + gzipSync(fs.readFileSync(path.join(pkgDir, f))).length, 0);
 }
 
-// The most the compiled game may be, compressed: 250 KB.
 // What only the game's page has in its head: the stage's styles, and what a phone needs to
 // put the game on its Home Screen (the name under the icon, the icon, and the colour of the
 // bars around the page).
@@ -303,6 +315,7 @@ const GAME_HEAD = `
   <meta name="apple-mobile-web-app-title" content="Proof or Bust">
   <meta name="theme-color" content="#0a0c1c">`;
 
+// The most the compiled game may be, compressed: 250 KB.
 export const GAME_BUDGET = 256_000;
 
 export function checkBudget(bytes) {

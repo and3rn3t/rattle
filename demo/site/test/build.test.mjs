@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { GAME_BUDGET, checkBudget, checkNoSpoilers, checkPictures, gameSize } from "../build.mjs";
+import { GAME_BUDGET, builtPanel, checkBudget, checkNoSpoilers, checkPictures, gameSize } from "../build.mjs";
 
 const site = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const rounds = JSON.parse(fs.readFileSync(path.join(site, "../game/rounds.json"), "utf8"));
@@ -39,4 +39,14 @@ test("the game's size is measured compressed, and has a budget", () => {
   assert.equal(GAME_BUDGET, 256_000);
   checkBudget(256_000);
   assert.throws(() => checkBudget(256_001), /256001.*256000/);
+});
+
+test("the built panel states the measured size", () => {
+  const panel = builtPanel(87_400);
+  assert.match(panel, /^<details class="built" id="game-built"><summary>How this game is built<\/summary>/);
+  assert.ok(panel.includes("about 85 KB to download"), "the size, in KB");
+  assert.ok(panel.includes('href="https://github.com/and3rn3t/rattle/tree/main/demo/site/game"'), "a link to the game's source");
+  assert.ok(panel.includes('href="https://github.com/and3rn3t/rattle/tree/main/demo/game"'), "a link to the rounds");
+  assert.ok(panel.includes('<input type="checkbox" role="switch" id="fx-readout-switch">'), "the readout's switch");
+  checkNoSpoilers(panel, "the built panel");
 });

@@ -52,7 +52,41 @@ Proof or Bust (`/game`) is ten rounds. Each round is one AnTT file in [`../game/
 | The page | [`game/`](game/), loaded by [`game-boot.js`](game-boot.js) | Shows a round, sends `{round, guess}` to `/api/play`, and keeps the score. It is written in Rust with [Leptos](https://leptos.dev) and compiled to WebAssembly. The page holds each round's story, code and claim, and nothing about its answer: the build stops if an answer gets into the page or the compiled game. The scoring rules are in [`game/src/rules.rs`](game/src/rules.rs), tested with `cargo test`. |
 | The referee | [`../game/play.py`](../game/play.py), used by [`container/server.py`](container/server.py) | Runs AnTT on the round's file. If AnTT proves `claim`, the claim always holds. If it refuses, the claim breaks, and AnTT prints numbers that break it. A guess is added to the file as one more theorem, which says `ok` is false for those numbers, so AnTT accepts it exactly when the guess breaks the claim. |
 
-[`test/e2e/`](test/e2e/) plays whole games in Chromium against the built pages and the checker's container, so every answer in it comes from AnTT: a perfect game, a game of wrong bets, misses, a referee that fails, the keyboard alone, a phone. Run it with `npm run test:e2e`, after `build.sh`. It needs Docker and Playwright's Chromium (`npx playwright install chromium`, or set `CHROMIUM` to the path of another one). In it, [`serve.mjs`](test/e2e/serve.mjs) stands in for the Worker, so the Worker's own rules, such as the rate limits, are not covered.
+### How the game is built
+
+The game is one Rust crate, [`game/`](game/). [`game/build.sh`](game/build.sh) compiles it to WebAssembly with the Rust version that [`game/rust-toolchain.toml`](game/rust-toolchain.toml) names, makes the JavaScript that loads it with `wasm-bindgen` (which it downloads once, into `game/.tools/`, and checks against a known checksum), and shrinks the result with `wasm-opt`. `build.sh` runs it, then copies the game to `public/arcade/`.
+
+| Part | Where | What it does |
+|---|---|---|
+| The rules | [`rules.rs`](game/src/rules.rs), [`story.rs`](game/src/story.rs), [`perf.rs`](game/src/perf.rs), [`fx/sim.rs`](game/src/fx/sim.rs) | Scoring, what each outcome shows, when a device counts as slow, and the particles' physics. None of it touches the page, so `cargo test` covers it. |
+| The page | [`ui/`](game/src/ui/), [`state.rs`](game/src/state.rs), [`api.rs`](game/src/api.rs) | Draws the stage with Leptos, keeps the game across a reload, and asks the referee. |
+| The effects | [`fx/`](game/src/fx/) | Two canvases in the stage: a grid drawn by a WebGL 2 shader, and particles on a 2D canvas. They are decoration: the game never waits for them, they stop for reduced motion, and without WebGL the stage keeps a still background. |
+| The looks | [`arcade.css`](arcade.css) | The stage's styles. Everything that moves is inside `prefers-reduced-motion: no-preference`. |
+
+The build stops if the compiled game, compressed, is over 250 KB, if a round names a picture that is not in [`game/art/`](game/art/), or if an answer gets into the page or the compiled game. It prints the size (`the game is N KB compressed`), and the page's "How this game is built" panel shows the same number.
+
+The game's page can be added to a phone's Home Screen: [`manifest.webmanifest`](manifest.webmanifest) names it, and the icons in [`icons/`](icons/) are drawn from [`icons/proof-or-bust.svg`](icons/proof-or-bust.svg) by `npm run icons`, which needs a Chromium. The PNGs are checked in.
+
+### Testing the game
+
+```sh
+(cd demo/site/game && cargo test)     # the rules, without a browser
+(cd demo/site && npm run test:unit)   # the build's guards
+(cd demo/site && npm run test:e2e)    # whole games in a browser, after build.sh
+```
+
+[`test/e2e/`](test/e2e/) plays whole games in Chromium against the built pages and the checker's container, so every answer in it comes from AnTT: a perfect game, a game of wrong bets, misses, a referee that fails, the keyboard alone, reduced motion, no WebGL, and an iPhone's screen and touch. It needs Docker and Playwright's Chromium (`npx playwright install chromium`, or set `CHROMIUM` to the path of another one). With `WEBKIT=1` it also plays a short game in WebKit, Safari's engine (`npx playwright install --with-deps webkit`); the Demo workflow does. In it, [`serve.mjs`](test/e2e/serve.mjs) stands in for the Worker, so the Worker's own rules, such as the rate limits, are not covered.
+
+### What to check on a real iPhone
+
+The tests use an iPhone's screen size and touch, and WebKit on Linux. They cannot stand in for the phone itself. After a change to the stage, play a game on one, in Safari and from the Home Screen (Share, then Add to Home Screen), and look at these:
+
+- Upright and on its side: nothing is cut off or scrolls sideways, and turning the phone mid-round keeps the typed numbers.
+- A guess field brings up the number keys, the page does not zoom in on it, and the field stays in view above the keyboard.
+- With a larger text size (Settings, Display & Brightness, Text Size), the stage's text grows and every button still fits.
+- With Reduce Motion on (Settings, Accessibility, Motion), nothing moves and every word is still there.
+- In Low Power Mode the grid still drifts: 30 frames a second is not a slow device. After the phone has been locked for a while, the round can still be finished.
+- "Share result" on the end screen opens the share sheet, and closing the sheet changes nothing.
 
 So the game never states an answer of its own. The "why" under a result is the one hand-written part, and [`../game/check.sh`](../game/check.sh) keeps it honest: it runs every round through AnTT and fails unless AnTT's verdict matches `holds`, every guess listed under `breaks` breaks the claim, none under `safe` does, and AnTT prints a value for every input when it refuses.
 
