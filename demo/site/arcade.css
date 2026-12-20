@@ -165,6 +165,88 @@
 .game .outcome.bad { border-color: var(--pink); }
 .game .outcome .points { display: inline-block; font-weight: 700; white-space: nowrap; }
 .game details { margin: 1rem 0; }
+
+/* The stamp. It repeats the result line under it, so its words come from here and are not in
+   the page's text. Each tone has its own border as well as its own colour. */
+.game .stamp {
+  width: fit-content; margin: 1.1rem 0 0.9rem 0.4rem; padding: 0.3rem 0.8rem; border: 3px solid currentColor; border-radius: 8px;
+  font: 900 1.6rem/1.1 var(--mono); letter-spacing: 0.08em; transform: rotate(-6deg); transform-origin: 20% 50%;
+  color: var(--yellow); text-shadow: 0 0 14px currentColor; box-shadow: 0 0 16px rgb(250 204 21 / 0.3), inset 0 0 10px rgb(250 204 21 / 0.2);
+}
+.game .stamp::before { content: attr(data-stamp); }
+.game .stamp[data-tone="good"] { color: var(--green); box-shadow: 0 0 16px rgb(74 222 128 / 0.33), inset 0 0 10px rgb(74 222 128 / 0.2); }
+.game .stamp[data-tone="bad"] { color: var(--pink); border-style: dashed; box-shadow: 0 0 16px rgb(251 77 138 / 0.33), inset 0 0 10px rgb(251 77 138 / 0.2); }
+.game .stamp[data-tone="mid"] { border-style: double; border-width: 5px; }
+
+/* What AnTT ruled, on the claim's own card: a crack through a claim it refused, a shield on
+   one it proved. Both sit behind the words. */
+.game .claim > :not(.mark) { position: relative; z-index: 1; }
+.game .claim[data-mark="crack"] { border-color: var(--pink); }
+.game .claim[data-mark="shield"] { border-color: var(--green); padding-right: 3.4rem; }
+.game .mark { position: absolute; pointer-events: none; }
+.game .mark svg { display: block; width: 100%; height: 100%; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.game .crack { top: 0; bottom: 0; right: 24%; aspect-ratio: 44 / 70; }
+.game .crack path { stroke: var(--pink); stroke-width: 2.5; filter: drop-shadow(0 0 4px var(--pink)); }
+.game .shield { right: 0.7rem; top: 50%; width: 2.2rem; height: 2.2rem; margin-top: -1.1rem; filter: drop-shadow(0 0 6px rgb(74 222 128 / 0.7)); }
+.game .shield path { stroke: var(--green); stroke-width: 2; }
+
+/* The strip: three steps that say what the referee did. */
+.game .strip { display: grid; gap: 0.5rem; margin: 0.8rem 0; padding: 0; list-style: none; counter-reset: step; }
+.game .strip li {
+  display: grid; grid-template-columns: 1.7rem 1fr; column-gap: 0.6rem; align-items: start;
+  padding: 0.55rem 0.7rem; border-radius: 12px; background: rgb(255 255 255 / 0.06); counter-increment: step;
+}
+.game .strip li::before {
+  content: counter(step); grid-row: 1 / span 3; display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%;
+  background: var(--cyan); color: #06202a; font: 700 0.85rem var(--mono);
+}
+.game .strip li > * { grid-column: 2; }
+.game .strip .label { font-size: 0.72rem; }
+.game .strip .said:empty::before { content: "…"; color: var(--dim); }
+.game .strip li.dim::before, .game .strip li:has(.said:empty)::before { background: #2a2f4a; color: var(--dim); }
+
+/* Step 2's picture: every number a player could type, as a line. A proof covers the whole
+   line; a test is one dot on it. The dots are not placed by value. Each state has a shape:
+   a full bar, a bar that stops, a ring for numbers that are safe, a cross for numbers that
+   break the claim. */
+.game .numberline { position: relative; display: block; height: 2.5rem; margin: 0.45rem 0 0.15rem; max-width: 26rem; }
+.game .numberline::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0.5rem; height: 4px; border-radius: 2px;
+  background: repeating-linear-gradient(90deg, #4a5080 0 2px, #2a2f4a 2px 12.5%);
+}
+.game .numberline .fill {
+  position: absolute; left: 0; top: 0.5rem; height: 4px; width: 0; border-radius: 2px; transform-origin: left;
+  background: var(--green); box-shadow: 0 0 10px var(--green);
+}
+.game .numberline:is([data-line="all"], [data-line="yours-safe-all"]) .fill { width: 100%; height: 8px; top: calc(0.5rem - 2px); border-radius: 4px; }
+.game .numberline[data-line="stopped"] .fill { width: 62%; background: var(--cyan); box-shadow: 0 0 10px var(--cyan); }
+.game .numberline[data-line="checking"] .fill {
+  width: 100%; box-shadow: none; opacity: 0.8;
+  background: repeating-linear-gradient(90deg, var(--cyan) 0 8px, transparent 8px 16px);
+}
+.game .numberline .dot {
+  display: none; position: absolute; top: calc(0.5rem + 2px); width: 1.1rem; height: 1.1rem; margin: -0.55rem 0 0 -0.55rem;
+  box-sizing: border-box; border: 3px solid var(--cyan); border-radius: 50%; background: var(--bg);
+}
+.game .numberline .yours { left: 30%; }
+.game .numberline .theirs { left: 62%; }
+.game .numberline:is([data-line^="yours"]) .yours,
+.game .numberline:is([data-line="stopped"], [data-line="yours-safe-theirs"]) .theirs { display: block; }
+/* Numbers that break the claim: a filled dot with a cross. */
+.game .numberline .theirs, .game .numberline[data-line="yours-breaks"] .yours {
+  border-color: var(--pink); background: var(--pink) linear-gradient(45deg, transparent 43%, var(--bg) 43% 57%, transparent 57%);
+  box-shadow: 0 0 0 4px rgb(251 77 138 / 0.3);
+}
+.game .numberline .theirs::before, .game .numberline[data-line="yours-breaks"] .yours::before {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: linear-gradient(-45deg, transparent 43%, var(--bg) 43% 57%, transparent 57%);
+}
+.game .numberline .dot::after {
+  position: absolute; top: 1.15rem; left: 50%; transform: translateX(-50%); white-space: nowrap;
+  font: 600 0.7rem var(--mono); color: var(--dim);
+}
+.game .numberline .yours::after { content: "yours"; }
+.game .numberline .theirs::after { content: "AnTT's"; }
 .game summary { cursor: pointer; color: var(--cyan); padding: 0.4rem 0; }
 
 /* The rules card's picture of 3 − 5. */
@@ -202,8 +284,32 @@
   /* The score counts up to its new value. The number in the page is always the final one;
      this draws a counter over it, which the browser runs from the old --score to the new. */
   .game #game-score { transition: --score 0.5s ease-out; counter-reset: score var(--score); }
-  .game #game-score .n { display: inline-grid; color: transparent; }
-  .game #game-score .n::after { content: counter(score); grid-area: 1 / 1; color: var(--text); }
+  .game #game-score .n { position: relative; color: transparent; }
+  .game #game-score .n::after { content: counter(score); position: absolute; left: 0; top: 50%; translate: 0 -50%; color: var(--text); }
+
+  /* A verdict lands: the stamp thumps down like a spring, the crack draws itself, the shield
+     pops, the strip's steps arrive one after another, and the number line fills or stops.
+     A wrong bet shakes the claim's card; a miss shakes the fields. */
+  .game .stamp {
+    animation: thump 0.5s both;
+    animation-timing-function: linear(0, 0.36 9%, 0.87 20%, 1.08 28%, 1.13 35%, 1.08 46%, 1.01 62%, 0.99 75%, 1);
+  }
+  @keyframes thump { from { opacity: 0; transform: rotate(-22deg) scale(2.6); } 20% { opacity: 1; } }
+  .game .crack path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: hop 0.35s 0.15s ease-out forwards; }
+  .game .shield { animation: pop 0.4s 0.1s both; }
+  .game .shake { animation: shake 0.4s; }
+  @keyframes shake {
+    20% { transform: translateX(-7px); } 40% { transform: translateX(6px); }
+    60% { transform: translateX(-4px); } 80% { transform: translateX(3px); }
+  }
+  .game .strip li { animation: rise 0.3s ease-out both; }
+  .game .strip li:nth-child(2) { animation-delay: 0.08s; }
+  .game .strip li:nth-child(3) { animation-delay: 0.16s; }
+  .game .numberline .fill { animation: fill 0.35s 0.15s ease-out both; }
+  @keyframes fill { from { transform: scaleX(0); } }
+  .game .numberline .dot { animation: pop 0.3s 0.2s both; }
+  .game .numberline[data-line="checking"] .fill { animation: sweep 0.5s linear infinite; }
+  @keyframes sweep { to { background-position-x: 16px; } }
 
   .game .gain { animation: rise 0.5s ease-out both; }
   @keyframes rise { from { opacity: 0; transform: translateY(0.6em); } to { opacity: 1; transform: none; } }

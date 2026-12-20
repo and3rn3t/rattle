@@ -19,6 +19,14 @@ before(async () => {
 });
 after(() => browser?.close());
 
+// A page is loaded before its game is: the game is downloaded and started after the page.
+// These wait until the game has drawn its first screen.
+const started = (page) => page.waitForSelector("#game .screen");
+const reload = async (page) => {
+  await page.reload();
+  await started(page);
+};
+
 /** Runs `body` with the game open in a new page, and closes the page after it. */
 async function withGame(options, body) {
   const page = await browser.newPage({ viewport: { width: 1100, height: 1000 }, ...options });
@@ -29,6 +37,7 @@ async function withGame(options, body) {
   page.on("request", (r) => r.url().endsWith("/api/play") && page.plays++);
   try {
     await page.goto(`${BASE}/game`);
+    await started(page);
     await body(page);
   } finally {
     await page.close();
@@ -42,11 +51,16 @@ const act = async (page, action) => {
   await page.waitForTimeout(PAUSE);
   await page.click(`[data-action="${action}"]`);
 };
+const text = (page, selector = "#game") => page.textContent(selector);
 const outcome = async (page) => {
-  await page.waitForSelector("#game-outcome", { timeout: 60_000 });
+  // If no result comes, say what the game shows instead: that is what tells a slow referee
+  // from a press that was lost.
+  await page.waitForSelector("#game-outcome", { timeout: 60_000 }).catch(async (error) => {
+    const shown = await text(page).catch(() => "(the page is gone)");
+    throw new Error(`${error.message}\nrequests to the referee: ${page.plays}; the game shows: ${shown}`);
+  });
   return page.getAttribute("#game-outcome", "data-outcome");
 };
-const text = (page, selector = "#game") => page.textContent(selector);
 const score = async (page) => Number((await text(page, "#game-score")).replace(/\D/g, ""));
 const roundShown = async (page, n) => (await text(page, "#game-round")).includes(`${n} of ${N}`);
 const focused = (page) => page.evaluate(() => document.activeElement?.id || document.activeElement?.dataset.action);
@@ -96,7 +110,7 @@ test("a perfect game scores 1800, and the best score is kept", () =>
 
     await act(page, "again");
     assert.ok((await roundShown(page, 1)) && (await score(page)) === 0, "Play again starts at round 1 with 0");
-    await page.reload();
+    await reload(page);
     assert.ok((await text(page)).includes("1800"), "the best score is shown after a reload");
   }));
 
@@ -142,7 +156,7 @@ test("bad fields, misses, a double click and a reload", () =>
     assert.ok((await text(page)).includes("2 tries left"));
 
     // A reload returns to the same round, score and tries.
-    await page.reload();
+    await reload(page);
     assert.ok((await roundShown(page, 2)) && (await score(page)) === 100, "a reload keeps the round and the score");
     assert.ok((await text(page)).includes("2 tries left"), "and the tries");
 
@@ -277,7 +291,7 @@ test("a browser that refuses storage can still play to the end", () =>
           },
         });
     });
-    await page.reload();
+    await reload(page);
     await act(page, "start");
     for (const round of rounds) {
       await playRight(page, round);
@@ -321,7 +335,7 @@ test("a saved game from an older version starts a fresh game", () =>
     const old = { screen: "round", index: 2, score: 300, streak: 2, squares: ["🟩", "🟩"], round: { bet: "break", tries: 1, fields: {}, miss: [99], result: null } };
     for (const saved of [JSON.stringify(old), "{", "null", '{"v":2,"game":{"index":99}}']) {
       await page.evaluate((s) => sessionStorage.setItem("proof-or-bust", s), saved);
-      await page.reload();
+      await reload(page);
       await page.waitForSelector('[data-action="start"]');
       assert.ok((await text(page)).includes("Before you start"), `the rules card is shown for ${saved}`);
     }
@@ -348,6 +362,30 @@ test("a game that cannot be downloaded says so", async () => {
 // --- The arcade stage ----------------------------------------------------------------------
 
 const bars = (page) => page.$$eval("#game .track .bar", (all) => all.map((bar) => bar.dataset.state));
+
+test("the focus moves with the screen, not some time after it", async () => {
+  // A key pressed just after a screen changes must not lose the focus it moved: so the game
+  // may not leave its own move of the focus to a timer. Here every timer is 300 ms late.
+  const page = await browser.newPage();
+  try {
+    await page.addInitScript(() => {
+      const real = window.setTimeout;
+      window.setTimeout = (run, ms, ...rest) => real(run, (ms || 0) + 300, ...rest);
+    });
+    await page.goto(`${BASE}/game`);
+    await started(page);
+    await act(page, "start");
+    assert.equal(await focused(page), "game-title", "on a round, at once");
+    await act(page, "bet-true");
+    await outcome(page);
+    assert.equal(await focused(page), "game-outcome", "on a result, at once");
+    await act(page, "next");
+    await page.waitForFunction((title) => document.querySelector("#game-title")?.textContent === title, rounds[1].title);
+    assert.equal(await focused(page), "game-title", "on the next round, as soon as it is drawn");
+  } finally {
+    await page.close();
+  }
+});
 
 test("every round has its picture, and the track follows the game", () =>
   withGame({}, async (page) => {
@@ -399,3 +437,129 @@ test("the stage is dark and readable", async () => {
       assert.notEqual(outline, "none", "keyboard focus shows on the stage");
     });
 });
+
+// --- The verdict, and what the referee did -------------------------------------------------
+
+// What each outcome shows, as game/src/story.rs has it: the stamp, the mark on the claim's
+// card, the number line, and the words of the strip's three steps.
+const STORY = {
+  proved: {
+    title: "Proved!", points: "+100 points", stamp: "PROVED", mark: "shield", line: "all", bet: "Always true", shake: false,
+    did: "AnTT checked every possible number at once. A test could only try some.", verdict: "The claim is always true.",
+  },
+  "not-broken": {
+    title: "Not broken.", points: "No points", stamp: "NOT BROKEN", mark: "shield", line: "yours-safe-all", bet: "I can break it", shake: true,
+    did: "Your numbers don't break it, and AnTT proved that no numbers do.", verdict: "The claim is always true.",
+  },
+  busted: {
+    title: "Busted!", points: "No points", stamp: "BUSTED", mark: "crack", line: "stopped", bet: "Always true", shake: true,
+    did: "The proof failed. AnTT found numbers that break the claim.", verdict: "The claim is not always true.",
+  },
+  "broke-it": {
+    title: "You broke it!", points: "+200 points", stamp: "BROKEN", mark: "crack", line: "yours-breaks", bet: "I can break it", shake: false,
+    did: "AnTT put your numbers into the rule. They break the claim.", verdict: "The claim is not always true.",
+  },
+  "out-of-tries": {
+    title: "Out of tries.", points: "+100 points", stamp: "OUT OF TRIES", mark: "crack", line: "yours-safe-theirs", bet: "I can break it", shake: false,
+    did: "Your numbers don't break it. AnTT found numbers that do.", verdict: "The claim is not always true.",
+  },
+};
+
+/** Checks a result's stamp, mark and strip against STORY. */
+async function tellsItsStory(page, key) {
+  const story = STORY[key];
+  assert.equal(await outcome(page), key);
+  assert.equal(await page.getAttribute("#game .stamp", "data-stamp"), story.stamp, `${key}: the stamp`);
+  assert.equal(await page.getAttribute("#game .stamp", "aria-hidden"), "true");
+  assert.equal(await page.getAttribute("#game .claim", "data-mark"), story.mark, `${key}: the mark on the claim's card`);
+  assert.equal(await page.$eval("#game .claim", (el) => el.classList.contains("shake")), story.shake, `${key}: a wrong bet shakes the card`);
+  assert.equal(await page.getAttribute("#game .numberline", "data-line"), story.line, `${key}: the number line`);
+  assert.equal(await page.getAttribute("#game .numberline", "aria-hidden"), "true");
+  assert.ok((await text(page, "#strip-bet")).includes(story.bet), `${key}: step 1 names the bet`);
+  assert.ok((await text(page, "#strip-did")).includes(story.did), `${key}: step 2 says what AnTT did`);
+  assert.ok((await text(page, "#strip-verdict")).includes(story.verdict), `${key}: step 3 is the verdict`);
+  const line = await text(page, "#game-outcome");
+  assert.ok(line.includes(story.title) && line.includes(story.points), `${key}: the result line has its title and points`);
+  assert.ok(!line.includes(story.did), `${key}: and does not say what the strip says`);
+  assert.equal(await page.$$eval("#game ol.strip > li", (all) => all.length), 3, `${key}: three steps`);
+  assert.ok(await tidy(page));
+}
+
+/** Starts a game and goes to round 2, which breaks, with a right bet on round 1. */
+async function toRoundTwo(page) {
+  await act(page, "start");
+  await act(page, "bet-true");
+  await outcome(page);
+  await act(page, "next");
+}
+
+test("each outcome has its stamp, its mark and its strip", async () => {
+  const [r1, r2] = rounds;
+  await withGame({}, async (page) => {
+    await act(page, "start");
+    assert.ok(!(await page.$("#game .stamp, #game ol.strip, #game .claim[data-mark]")), "nothing is said before the bet");
+    // While the referee is asked, step 2 says so.
+    let answer;
+    await page.route("**/api/play", (route) => (answer = () => route.continue()));
+    await act(page, "bet-true");
+    await page.waitForSelector('#strip-did [role="status"]');
+    assert.ok((await text(page, "#strip-did")).includes("Checking…"));
+    assert.equal(await page.getAttribute("#game .numberline", "data-line"), "checking");
+    assert.ok((await text(page, "#strip-bet")).includes("Always true"), "step 1 names the bet while waiting");
+    assert.equal((await text(page, "#strip-verdict")).replace("The verdict", "").trim(), "", "no verdict yet");
+    answer();
+    await tellsItsStory(page, "proved");
+    assert.deepEqual(page.errors, []);
+  });
+  await withGame({}, async (page) => {
+    await act(page, "start");
+    await act(page, "bet-break");
+    await guess(page, r1, r1.safe[0]);
+    await tellsItsStory(page, "not-broken");
+  });
+  await withGame({}, async (page) => {
+    await toRoundTwo(page);
+    await act(page, "bet-true");
+    await tellsItsStory(page, "busted");
+  });
+  await withGame({}, async (page) => {
+    await toRoundTwo(page);
+    await act(page, "bet-break");
+    await guess(page, r2, r2.breaks[0]);
+    await tellsItsStory(page, "broke-it");
+  });
+  await withGame({}, async (page) => {
+    await toRoundTwo(page);
+    await act(page, "bet-break");
+    // A miss: the round goes on, so there is no stamp and no mark, and the verdict waits.
+    await guess(page, r2, r2.safe[0]);
+    assert.equal(await outcome(page), "miss");
+    assert.ok(!(await page.$("#game .stamp")) && !(await page.$("#game .claim[data-mark]")), "a miss has no stamp and no mark");
+    assert.equal(await page.getAttribute("#game .numberline", "data-line"), "yours-safe");
+    assert.ok((await text(page, "#strip-did")).includes("AnTT put your numbers into the rule. They don't break the claim."));
+    assert.ok((await text(page, "#strip-verdict")).includes("Not yet."));
+    assert.ok(await page.$eval("#strip-verdict", (el) => el.classList.contains("dim")), "the verdict is dimmed");
+    assert.ok(await page.$eval("#game .fields", (el) => el.classList.contains("shake")), "a miss shakes the fields");
+    assert.ok((await text(page, "#game-outcome")).includes("2 tries left"), "the miss line is as before");
+    assert.ok(await tidy(page));
+    for (const tries of ["2", "3"]) {
+      await guess(page, r2, r2.safe[0]);
+      await page.waitForFunction((t) => document.querySelector("#game-outcome")?.dataset.tries === t, tries);
+    }
+    await tellsItsStory(page, "out-of-tries");
+  });
+});
+
+test("with reduced motion the same words are there and nothing moves", () =>
+  withGame({ reducedMotion: "reduce" }, async (page) => {
+    const moving = () => page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").length);
+    await page.waitForSelector('[data-action="start"]');
+    assert.equal(await moving(), 0, "nothing moves on the rules card");
+    await toRoundTwo(page);
+    assert.equal(await moving(), 0, "nothing moves on a round");
+    await act(page, "bet-break");
+    await guess(page, rounds[1], rounds[1].breaks[0]);
+    await tellsItsStory(page, "broke-it");
+    assert.equal(await moving(), 0, "nothing moves on a result");
+    assert.equal(await score(page), 300);
+  }));

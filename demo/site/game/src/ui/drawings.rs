@@ -1,5 +1,5 @@
-//! The small drawings the game makes itself: the flame, the hops on the rules card, and the
-//! rank's badge. All of them are decoration, hidden from screen readers; the words beside
+//! The small drawings the game makes itself: the flame, the hops on the rules card, the
+//! rank's badge, and the marks on a claim's card. All of them are decoration, hidden from screen readers; the words beside
 //! them say the same.
 
 use leptos::prelude::*;
@@ -11,6 +11,31 @@ pub fn Flame() -> impl IntoView {
         <svg viewBox="0 0 24 24" fill="currentColor">
             <path d="M12 2C13 6 18 8 18 14a6 6 0 0 1-12 0c0-3 1.5-4.5 3-6 0 2.5 1 3.5 2 3.5C11 8 10 5 12 2z" />
         </svg>
+    }
+}
+
+/// On the card of a claim that AnTT refused: a crack from top to bottom, behind the words.
+#[component]
+pub fn Crack() -> impl IntoView {
+    view! {
+        <span class="mark crack" aria-hidden="true">
+            <svg viewBox="0 0 44 70">
+                <path pathLength="1" d="M40 0l-14 18 12 8-20 16 10 9-16 19" />
+            </svg>
+        </span>
+    }
+}
+
+/// On the card of a claim that AnTT proved: a shield with a tick.
+#[component]
+pub fn Shield() -> impl IntoView {
+    view! {
+        <span class="mark shield" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+                <path d="M12 2 20 5v6c0 5-3.4 8.6-8 11-4.6-2.4-8-6-8-11V5z" />
+                <path class="tick" d="M8 12l3 3 5-6" />
+            </svg>
+        </span>
     }
 }
 

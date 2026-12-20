@@ -72,6 +72,16 @@ pub enum Mark {
     Shield,
 }
 
+impl Mark {
+    /// The value of `data-mark` in the page.
+    pub fn key(self) -> &'static str {
+        match self {
+            Mark::Crack => "crack",
+            Mark::Shield => "shield",
+        }
+    }
+}
+
 /// Everything the page shows for an outcome.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Story {

@@ -10,7 +10,6 @@ mod round;
 mod rules;
 
 use std::collections::BTreeMap;
-use std::time::Duration;
 
 use leptos::mount::mount_to;
 use leptos::prelude::*;
@@ -20,6 +19,7 @@ use wasm_bindgen::prelude::*;
 use web_sys::HtmlElement;
 
 use crate::api;
+use crate::rules::Bet;
 use crate::state::{Game, Round, Screen, restore, save};
 
 /// This game, in session storage.
@@ -54,8 +54,8 @@ pub struct RoundData {
 pub struct Store {
     rounds: StoredValue<Vec<RoundData>>,
     pub game: RwSignal<Game>,
-    /// A request to the referee is running.
-    pub busy: RwSignal<bool>,
+    /// The bet that the referee is being asked about, while a request is running.
+    pub asking: RwSignal<Option<Bet>>,
     /// Why the last request failed.
     pub problem: RwSignal<Option<&'static str>>,
     /// What is wrong with a guess field, by input name.
@@ -75,13 +75,18 @@ impl Store {
         Store {
             rounds: StoredValue::new(rounds),
             game: RwSignal::new(game),
-            busy: RwSignal::new(false),
+            asking: RwSignal::new(None),
             problem: RwSignal::new(None),
             field_errors: RwSignal::new(BTreeMap::new()),
             asking_restart: RwSignal::new(false),
             best: RwSignal::new(best),
             quiet_until: StoredValue::new(0.0),
         }
+    }
+
+    /// Whether a request to the referee is running.
+    pub fn busy(&self) -> bool {
+        self.asking.get().is_some()
     }
 
     /// How many rounds a game has.
@@ -134,19 +139,20 @@ impl Store {
     }
 
     /// After a change to the screen: starts the quiet time, and moves the keyboard's focus to
-    /// `selector` (inside the game) once the change is drawn.
+    /// `selector` (inside the game) as soon as the change is drawn.
     pub fn show(&self, selector: impl Into<String>) {
         self.quiet_until.set_value(now() + QUIET_MS);
         let selector = format!("#game {}", selector.into());
-        // Leptos draws a change in a microtask, so by the next task it is on the page.
-        set_timeout(
-            move || {
-                if let Ok(Some(found)) = document().query_selector(&selector) {
-                    let _ = found.unchecked_into::<HtmlElement>().focus();
-                }
-            },
-            Duration::ZERO,
-        );
+        // Leptos draws a change in a microtask that is already waiting, so a microtask asked
+        // for now runs after it: with the change on the page, and before the browser takes the
+        // next key or tap. A timer would be too late: a Tab pressed before it fired would move
+        // the focus, and then lose it again.
+        spawn_local(async move {
+            let _ = wasm_bindgen_futures::JsFuture::from(js_sys::Promise::resolve(&JsValue::UNDEFINED)).await;
+            if let Ok(Some(found)) = document().query_selector(&selector) {
+                let _ = found.unchecked_into::<HtmlElement>().focus();
+            }
+        });
     }
 
     /// Starts a game at round 1.
@@ -259,7 +265,7 @@ fn Act(
             type="button"
             class=class
             data-action=action
-            disabled=move || store.busy.get()
+            disabled=move || store.busy()
             on:click=move |_| {
                 if store.settled() {
                     on_press()

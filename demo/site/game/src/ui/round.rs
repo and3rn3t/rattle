@@ -7,13 +7,13 @@ use leptos::prelude::*;
 use leptos::task::spawn_local;
 use serde_json::Value;
 
-use super::drawings::Flame;
+use super::drawings::{Crack, Flame, Shield};
 use super::{Act, RoundData, Store};
 use crate::api::{self, Claim, Failure};
 use crate::art::picture;
 use crate::rules::{Bet, TRIES, describe_track, flame_size, parse_guess, score_round, track_states};
 use crate::state::RoundResult;
-use crate::story::{Outcome, Tone, outcome, story};
+use crate::story::{Mark, Outcome, Story, Tone, outcome, story};
 
 /// What the player is doing in the round.
 #[derive(Clone, Copy, PartialEq)]
@@ -34,6 +34,9 @@ pub fn RoundScreen() -> impl IntoView {
             (None, _) => Phase::Betting,
         })
     });
+    // What the finished round shows, once it is finished.
+    let told = Memo::new(move |_| store.game.with(|g| g.round.result.as_ref().map(|r| story(r.outcome))));
+    let mark = Memo::new(move |_| told.get().and_then(|t| t.mark));
     // The round whose texts are showing. It follows the game's round through a view
     // transition, so it can be a frame behind; nothing can be pressed in that frame, because
     // the quiet time after a change of round has started.
@@ -59,7 +62,18 @@ pub fn RoundScreen() -> impl IntoView {
                 </div>
                 <p>{round.story.clone()}</p>
                 <pre class="code rule">{round.code.clone()}</pre>
-                <p class="claim"><span class="label">"The claim"</span>{round.claim.clone()}</p>
+                // Once AnTT has ruled, the claim's card shows it: a crack if the claim was
+                // refused, a shield if it was proved. A wrong bet shakes the card.
+                <p class="claim" class:shake={move || told.get().is_some_and(|t| t.wrong_bet)} data-mark=move || mark.get().map(Mark::key)>
+                    <span class="label">"The claim"</span>
+                    {round.claim.clone()}
+                    {move || {
+                        mark.get().map(|mark| match mark {
+                            Mark::Crack => view! { <Crack /> }.into_any(),
+                            Mark::Shield => view! { <Shield /> }.into_any(),
+                        })
+                    }}
+                </p>
                 {move || match phase.get() {
                     Phase::Result => view! { <Reveal round=round.clone() /> }.into_any(),
                     Phase::Betting => view! {
@@ -67,13 +81,15 @@ pub fn RoundScreen() -> impl IntoView {
                             <Act action="bet-true" label="Always true" class="primary" on_press=move || referee(store, None) />
                             <Act action="bet-break" label="I can break it" class="primary alt" on_press=move || choose_break(store) />
                         </div>
-                        <Waiting />
+                        <Told />
+                        <Problem />
                     }
                     .into_any(),
                     Phase::Guessing => view! {
                         <Miss round=round.clone() />
+                        <Told />
                         <GuessForm round=round.clone() />
-                        <Waiting />
+                        <Problem />
                     }
                     .into_any(),
                 }}
@@ -130,21 +146,61 @@ fn Hud() -> impl IntoView {
     }
 }
 
-/// While the referee is asked, and why the last request failed.
+/// The strip of three steps that says what the referee did: the bet, what AnTT did with it,
+/// and the verdict. With no story yet, the referee is still being asked.
 #[component]
-fn Waiting() -> impl IntoView {
-    let store = expect_context::<Store>();
+fn Strip(bet: Bet, #[prop(optional)] told: Option<Story>) -> impl IntoView {
+    let said = match bet {
+        Bet::True => "Always true",
+        Bet::Break => "I can break it",
+    };
+    let (line, did, verdict) = told.map_or(("checking", "Checking…", ""), |t| (t.line, t.did, t.verdict));
+    // A miss has no stamp: the round goes on, and so does the verdict.
+    let not_yet = told.is_some_and(|t| t.stamp.is_none());
     view! {
-        {move || {
-            store.busy.get().then(|| view! {
-                <p class="dim" role="status">"Asking the referee… The first answer in a while can take a few seconds."</p>
-            })
-        }}
-        {move || {
-            store.problem.get().map(|problem| view! {
-                <p class="outcome bad" id="game-error" role="alert" tabindex="-1">{problem}</p>
-            })
-        }}
+        <ol class="strip">
+            <li id="strip-bet">
+                <span class="label">"Your bet"</span>
+                <span class="said">{said}</span>
+            </li>
+            <li id="strip-did">
+                <span class="label">"What AnTT did"</span>
+                // A picture of every number a player could type. Its dots are not placed by value.
+                <span class="numberline" aria-hidden="true" data-line=line>
+                    <i class="fill"></i>
+                    <i class="dot yours"></i>
+                    <i class="dot theirs"></i>
+                </span>
+                <span class="said" role=told.is_none().then_some("status")>{did}</span>
+            </li>
+            <li id="strip-verdict" class:dim=not_yet>
+                <span class="label">"The verdict"</span>
+                <span class="said">{verdict}</span>
+            </li>
+        </ol>
+    }
+}
+
+/// The strip while a round is still being played: "Checking…" while the referee is asked, and
+/// after a miss, what AnTT did with the numbers that missed.
+#[component]
+fn Told() -> impl IntoView {
+    let store = expect_context::<Store>();
+    let missed = Memo::new(move |_| store.game.with(|g| g.round.miss.is_some()));
+    move || match store.asking.get() {
+        Some(bet) => Some(view! { <Strip bet=bet /> }.into_any()),
+        None => missed.get().then(|| view! { <Strip bet=Bet::Break told=story(Outcome::Miss) /> }.into_any()),
+    }
+}
+
+/// Why the last request to the referee failed.
+#[component]
+fn Problem() -> impl IntoView {
+    let store = expect_context::<Store>();
+    move || {
+        store.problem.get().map(|problem| view! {
+            <p class="outcome bad" id="game-error" role="alert" tabindex="-1">{problem}</p>
+        })
     }
 }
 
@@ -199,7 +255,7 @@ fn Miss(round: RoundData) -> impl IntoView {
 #[component]
 fn GuessForm(round: RoundData) -> impl IntoView {
     let store = expect_context::<Store>();
-    let first_try = Memo::new(move |_| store.game.with(|g| g.round.tries == 0));
+    let tries = Memo::new(move |_| store.game.with(|g| g.round.tries));
     let submit = move |ev: SubmitEvent| {
         ev.prevent_default();
         if store.settled() {
@@ -251,24 +307,13 @@ fn GuessForm(round: RoundData) -> impl IntoView {
     view! {
         <form class="guess" novalidate on:submit=submit>
             <p>"Type numbers that break the claim:"</p>
-            <div class="fields">{fields}</div>
+            // The fields are drawn again after each try, so that a miss can shake them.
+            {move || view! { <div class="fields" class:shake={tries.get() > 0}>{fields()}</div> }}
             <p class="actions">
-                <button type="submit" class="primary" data-action="check" disabled=move || store.busy.get()>"Check it"</button>
-                {move || first_try.get().then(|| view! { <Act action="change-bet" label="Change my bet" on_press=change_bet /> })}
+                <button type="submit" class="primary" data-action="check" disabled=move || store.busy()>"Check it"</button>
+                {move || (tries.get() == 0).then(|| view! { <Act action="change-bet" label="Change my bet" on_press=change_bet /> })}
             </p>
         </form>
-    }
-}
-
-// What each result line says after its title. The strip takes this over in a later change.
-fn explains(o: Outcome) -> &'static str {
-    match o {
-        Outcome::Proved => "AnTT checked every possible input at once, and the claim always holds.",
-        Outcome::NotBroken => "Your numbers don't break it. Nothing does: AnTT proved the claim for every input.",
-        Outcome::Busted => "The claim is not always true. AnTT refused to prove it, and found numbers that break it.",
-        Outcome::BrokeIt => "AnTT worked the rule out with your numbers, and they break the claim.",
-        Outcome::OutOfTries => "You were right that it breaks, though. Here are numbers that do it.",
-        Outcome::Miss => "",
     }
 }
 
@@ -276,13 +321,15 @@ fn explains(o: Outcome) -> &'static str {
 #[component]
 fn Reveal(round: RoundData) -> impl IntoView {
     let store = expect_context::<Store>();
-    let shown = store.game.with_untracked(|g| g.round.result.clone().map(|r| (r, g.round.tries, g.index + 1 >= store.len())));
-    let Some((result, tries, last)) = shown else { return ().into_any() };
+    let shown = store.game.with_untracked(|g| {
+        g.round.result.clone().map(|r| (r, g.round.bet.unwrap_or(Bet::True), g.round.tries, g.index + 1 >= store.len()))
+    });
+    let Some((result, bet, tries, last)) = shown else { return ().into_any() };
     let told = story(result.outcome);
-    let tone = match told.tone {
-        Tone::Good => "outcome good",
-        Tone::Bad => "outcome bad",
-        Tone::Mid => "outcome mid",
+    let (tone, tone_class) = match told.tone {
+        Tone::Good => ("good", "outcome good"),
+        Tone::Bad => ("bad", "outcome bad"),
+        Tone::Mid => ("mid", "outcome mid"),
     };
     let points = if result.points > 0 { format!("+{} points", result.points) } else { "No points".to_string() };
     let missed = result.outcome == Outcome::OutOfTries;
@@ -292,12 +339,14 @@ fn Reveal(round: RoundData) -> impl IntoView {
     // After three misses the verdict is about AnTT's numbers, so those come first.
     let numbers = if missed { (antts, yours) } else { (yours, antts) };
     view! {
-        <p class=tone id="game-outcome" tabindex="-1" data-outcome=result.outcome.key() data-tries=tries.to_string()>
+        // The stamp only repeats the result line, so its words are drawn by the style sheet
+        // and are not in the page's text.
+        {told.stamp.map(|stamp| view! { <p class="stamp" aria-hidden="true" data-stamp=stamp data-tone=tone></p> })}
+        <p class=tone_class id="game-outcome" tabindex="-1" data-outcome=result.outcome.key() data-tries=tries.to_string()>
             <b>{told.title}" "</b>
-            {explains(result.outcome)}
-            " "
             <span class="points">{points}</span>
         </p>
+        <Strip bet=bet told=told />
         {numbers.0}
         {numbers.1}
         <p class="why"><span class="label">"Why"</span>{result.why.clone()}</p>
@@ -356,7 +405,7 @@ fn choose_break(store: Store) {
 
 /// Reads the guess fields, and puts the numbers to the referee if every field holds one.
 fn check(store: Store) {
-    if store.busy.get_untracked() {
+    if store.asking.get_untracked().is_some() {
         return;
     }
     let round = store.round();
@@ -382,18 +431,18 @@ fn check(store: Store) {
 
 /// Puts the bet, and the guess if there is one, to the referee, and scores the answer.
 fn referee(store: Store, guess: Option<Vec<u32>>) {
-    if store.busy.get_untracked() {
+    if store.asking.get_untracked().is_some() {
         return;
     }
     let round = store.round();
     let bet = if guess.is_some() { Bet::Break } else { Bet::True };
     // A try is counted only once the referee has answered.
     let tries = store.game.with_untracked(|g| g.round.tries) + u8::from(guess.is_some());
-    store.busy.set(true);
+    store.asking.set(Some(bet));
     store.problem.set(None);
     spawn_local(async move {
         let answer = api::play(&round.id, guess.as_deref(), tries >= TRIES).await;
-        store.busy.set(false);
+        store.asking.set(None);
         let reply = match answer {
             Ok(reply) => reply,
             Err(failure) => {
