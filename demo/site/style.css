@@ -125,3 +125,31 @@ footer {
 }
 footer p { max-width: 52rem; margin: 0 auto; }
 footer a { color: inherit; }
+
+/* The playground. */
+.exercise p.try { margin: 0.25rem 0 0; }
+.playground { margin: 1.5rem 0 2rem; }
+.playground .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; }
+.playground select, .playground button {
+  font: inherit; font-size: 0.95rem; color: var(--fg); background: var(--card);
+  border: 1px solid var(--line); border-radius: 6px; padding: 0.35rem 0.75rem;
+}
+.playground button { cursor: pointer; }
+.playground button:hover { border-color: var(--muted); }
+.playground button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.playground button:disabled { opacity: 0.6; cursor: progress; }
+.playground button[hidden] { display: none; }
+.playground .hint { color: var(--muted); font-size: 0.85rem; margin-left: auto; }
+.playground textarea {
+  display: block; box-sizing: border-box; width: 100%; height: 26rem; resize: vertical;
+  font: 0.875rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; tab-size: 2;
+  color: var(--fg); background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 0.75rem 1rem;
+}
+.playground textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.playground .verdict { margin: 0.75rem 0 0.5rem; padding: 0.5rem 0.75rem; border-left: 4px solid var(--line); background: var(--card); }
+.playground .verdict .dim { color: var(--muted); }
+.playground .verdict.busy { border-color: var(--muted); }
+.playground .verdict.solved { border-color: #16a34a; }
+.playground .verdict.unfinished { border-color: #ca8a04; }
+.playground .verdict.refused, .playground .verdict.limit, .playground .verdict.error { border-color: #dc2626; }
+.playground pre.terminal { max-height: 30rem; overflow-y: auto; margin-top: 0; }

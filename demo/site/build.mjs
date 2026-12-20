@@ -1,11 +1,12 @@
-// Builds the demo website into demo/site/dist/ from the demo kit's own pages.
+// Builds the demo website's pages into demo/site/public/ from the demo kit's own pages.
 //
 //   TOUR_OUTPUT=FILE node demo/site/build.mjs
 //
 // build.sh runs the tour to make TOUR_OUTPUT, then this. The pages are the Markdown files under
 // demo/, so the site says what the repository says. Links to other files in the repository go
 // to GitHub (RATTLE_REPO, owner/name, else the one `origin` names; RATTLE_REF, default main).
-// A link to a file that does not exist stops the build.
+// A link to a file that does not exist stops the build. Vite then bundles them with the Worker
+// (src/worker.ts), which runs the playground's checks: see README.md.
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -17,7 +18,7 @@ import { gfmHeadingId } from "marked-gfm-heading-id";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "../..");
-const dist = path.join(here, "dist");
+const out = path.join(here, "public");
 
 function die(msg) {
   console.error(`build.mjs: ${msg}`);
@@ -61,6 +62,7 @@ const pages = [
     ),
   },
   { src: "demo/READING_OUTPUT.md", out: "reading-output", nav: "Reading the output" },
+  { src: "demo/site/pages/playground.md", links: "demo/playground.md", out: "playground", nav: "Playground" },
   { src: "demo/GLOSSARY.md", out: "glossary", nav: "Glossary" },
   { src: "demo/README.md", out: "try-it", nav: "Run it yourself" },
 ];
@@ -189,6 +191,59 @@ function diagramSvg(source) {
   return `<figure class="diagram">${svg}<figcaption>Boxes with a glossary entry are links.</figcaption></figure>`;
 }
 
+// --- The playground ------------------------------------------------------------------------
+
+// The exercises that the playground offers, as the checker knows them (container/server.py).
+const exercises = [
+  ["E1_Compute", "1. Compute"],
+  ["E2_Arithmetic", "2. Arithmetic"],
+  ["E3_Branches", "3. Branches"],
+  ["E4_Induction", "4. Induction"],
+  ["E5_FindTheBug", "5. Find the bug"],
+];
+
+const scratch = `-- A file of your own. It is checked as the module Scratch, with the same library as the
+-- exercises. Holes (?name) are allowed: AnTT shows what each one has to prove.
+
+from Prim.Native.Nat use ℕ, ◌+◌, ◌*◌
+from std.Path use refl, ◌≡◌
+
+pub two : 1 + 1 ≡ 2
+two = refl
+`;
+
+// The editor, and the exercises as data for playground.js.
+function playground() {
+  const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
+  const data = exercises.map(([id, name]) => ({
+    id,
+    name,
+    start: read(`demo/exercises/src/${id}.antt`),
+    solution: read(`demo/exercises/solutions/src/${id}.antt`),
+  }));
+  data.push({ id: "Scratch", name: "Your own file", start: scratch, solution: null });
+  // A JSON script ends at the first "</", so that is escaped.
+  const json = JSON.stringify(data).replace(/</g, "\\u003c");
+  const options = data.map((e) => `<option value="${e.id}">${escapeHtml(e.name)}</option>`).join("");
+  return oneLine(`<div class="playground" id="playground">
+<div class="toolbar">
+<label>Exercise <select id="pg-exercise">${options}</select></label>
+<button type="button" id="pg-check" class="primary">Check</button>
+<button type="button" id="pg-reset">Start again</button>
+<button type="button" id="pg-solution">Show a solution</button>
+<span class="hint">Ctrl+Enter checks</span>
+</div>
+<textarea id="pg-editor" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="The AnTT file"></textarea>
+<div class="result" aria-live="polite">
+<p id="pg-verdict" class="verdict">Press <b>Check</b> to send the file to AnTT.</p>
+<pre id="pg-output" class="terminal" hidden></pre>
+</div>
+</div>
+<noscript><p>The playground needs JavaScript.</p></noscript>
+<script type="application/json" id="pg-data">${json}</script>
+<script src="/playground.js" defer></script>`);
+}
+
 // --- Pages ---------------------------------------------------------------------------------
 
 function slug(s) {
@@ -213,12 +268,15 @@ function render(page, tour) {
       "",
       `<div class="exercise">` +
         fileBlock(`demo/exercises/src/${e}.antt`) +
+        `<p class="try"><a href="/playground#${e}">Try it in the playground</a></p>` +
         `<details><summary>Show a solution</summary>` +
         fileBlock(`demo/exercises/solutions/src/${e}.antt`) +
         `</details></div>`,
       "",
     ].join("\n"),
   );
+
+  md = md.replace(/^\{\{playground\}\}$/gm, () => "\n" + playground() + "\n");
 
   const source = page.links || page.src;
   const marked = new Marked(gfmHeadingId());
@@ -283,20 +341,19 @@ ${body}
 
 function main() {
   const tour = tourParts();
-  fs.rmSync(dist, { recursive: true, force: true });
-  fs.mkdirSync(dist);
+  fs.rmSync(out, { recursive: true, force: true });
+  fs.mkdirSync(out);
   for (const page of pages) {
     const { title, body } = render(page, tour);
-    fs.writeFileSync(path.join(dist, `${page.out}.html`), layout(page, title, body));
+    fs.writeFileSync(path.join(out, `${page.out}.html`), layout(page, title, body));
   }
   const notFound = { src: "demo/site/404", out: "404", nav: "" };
   fs.writeFileSync(
-    path.join(dist, "404.html"),
+    path.join(out, "404.html"),
     layout(notFound, "Not found", `<h1>Not found</h1>\n<p>There is no page here. Try <a href="/">the start</a>.</p>`),
   );
-  fs.copyFileSync(path.join(here, "style.css"), path.join(dist, "style.css"));
-  fs.writeFileSync(path.join(dist, ".assetsignore"), "");
-  console.log(`build.mjs: wrote ${pages.length + 1} pages to ${path.relative(process.cwd(), dist) || "."}`);
+  for (const f of ["style.css", "playground.js"]) fs.copyFileSync(path.join(here, f), path.join(out, f));
+  console.log(`build.mjs: wrote ${pages.length + 1} pages to ${path.relative(process.cwd(), out) || "."}`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) main();
