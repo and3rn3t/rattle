@@ -1,0 +1,385 @@
+[
+  {
+    "id": "r01_xp",
+    "title": "Bonus XP",
+    "story": "You finish a quest, and the game hands you some bonus XP.",
+    "code": "gain(xp, bonus):\n  your new XP is xp + bonus",
+    "claim": "Gaining XP never lowers your XP.",
+    "inputs": [
+      {
+        "name": "xp",
+        "label": "XP you have"
+      },
+      {
+        "name": "bonus",
+        "label": "Bonus XP"
+      }
+    ],
+    "holds": true,
+    "breaks": [],
+    "safe": [
+      [
+        0,
+        0
+      ],
+      [
+        5,
+        3
+      ]
+    ],
+    "why": "Adding a whole number can't make a number smaller, and a bonus here is never negative. AnTT proved that for every pair of numbers at once, not just the few a tester would try."
+  },
+  {
+    "id": "r02_levelup",
+    "title": "Level up",
+    "story": "The game makes a promise: reach 100 XP and you are level 2.",
+    "code": "level(xp):\n  if 100 is less than xp: you are level 2\n  otherwise:              you are level 1",
+    "claim": "With 100 XP or more, you are level 2.",
+    "inputs": [
+      {
+        "name": "xp",
+        "label": "XP"
+      }
+    ],
+    "holds": false,
+    "breaks": [
+      [
+        100
+      ]
+    ],
+    "safe": [
+      [
+        99
+      ],
+      [
+        101
+      ],
+      [
+        0
+      ]
+    ],
+    "why": "The code asks whether 100 is less than your XP, and 100 is not less than 100, so a player with exactly 100 XP stays at level 1. Being wrong by one like this is so common that it has a name: an off-by-one bug."
+  },
+  {
+    "id": "r03_heal",
+    "title": "Hit and heal",
+    "story": "A monster hits you. Then a healer gives back exactly as much health as the hit was worth.",
+    "code": "after(health, damage):\n  take the hit:  health − damage\n  then heal:     add damage back",
+    "claim": "You end up with the health you started with.",
+    "inputs": [
+      {
+        "name": "health",
+        "label": "Health"
+      },
+      {
+        "name": "damage",
+        "label": "Damage"
+      }
+    ],
+    "holds": false,
+    "breaks": [
+      [
+        3,
+        5
+      ]
+    ],
+    "safe": [
+      [
+        5,
+        3
+      ],
+      [
+        4,
+        4
+      ],
+      [
+        0,
+        0
+      ]
+    ],
+    "why": "Health stops at 0, so a hit bigger than your health only takes what you had, but the healer still gives back the whole hit. With 3 health and a hit of 5, you drop to 0 and come back with 5."
+  },
+  {
+    "id": "r04_highscore",
+    "title": "High score",
+    "story": "After each run, the game keeps the better of your old best and your latest score.",
+    "code": "best(old, latest):\n  if old is at most latest: keep latest\n  otherwise:                keep old",
+    "claim": "The score it keeps is never lower than old, and never lower than latest.",
+    "inputs": [
+      {
+        "name": "old",
+        "label": "Old best"
+      },
+      {
+        "name": "latest",
+        "label": "Latest score"
+      }
+    ],
+    "holds": true,
+    "breaks": [],
+    "safe": [
+      [
+        3,
+        7
+      ],
+      [
+        7,
+        3
+      ],
+      [
+        5,
+        5
+      ]
+    ],
+    "why": "Whichever branch runs, the score that is kept is the bigger of the two, or equal to both. AnTT checked both branches for every possible pair of scores."
+  },
+  {
+    "id": "r05_loot",
+    "title": "Split the loot",
+    "story": "Two players open a chest and split the gold evenly.",
+    "code": "share(gold):\n  each player gets gold ÷ 2\n  (whole coins only, rounded down)",
+    "claim": "The two shares add up to all the gold.",
+    "inputs": [
+      {
+        "name": "gold",
+        "label": "Gold in the chest"
+      }
+    ],
+    "holds": false,
+    "breaks": [
+      [
+        7
+      ],
+      [
+        1
+      ]
+    ],
+    "safe": [
+      [
+        8
+      ],
+      [
+        0
+      ]
+    ],
+    "why": "A coin can't be cut in half, so splitting an odd pile rounds down and one coin is left over. With 7 gold, each player gets 3 and a coin vanishes."
+  },
+  {
+    "id": "r06_coupon",
+    "title": "Coupon",
+    "story": "The shop lets you use a coupon, worth some coins, on any item.",
+    "code": "cost(price, coupon):\n  you pay price − coupon",
+    "claim": "A coupon never makes an item cost more.",
+    "inputs": [
+      {
+        "name": "price",
+        "label": "Price"
+      },
+      {
+        "name": "coupon",
+        "label": "Coupon"
+      }
+    ],
+    "holds": true,
+    "breaks": [],
+    "safe": [
+      [
+        10,
+        3
+      ],
+      [
+        3,
+        10
+      ],
+      [
+        0,
+        0
+      ]
+    ],
+    "why": "Taking coins off a price can only make it smaller or leave it alone, and it stops at 0 when the coupon is worth more than the item. So the worst a coupon can do is nothing."
+  },
+  {
+    "id": "r07_potion",
+    "title": "Health potion",
+    "story": "A potion restores 20 health, but never takes you above your maximum health.",
+    "code": "drink(health, most):\n  if health + 20 is at most most: you have health + 20\n  otherwise:                      you have most",
+    "claim": "Drinking a potion never lowers your health.",
+    "inputs": [
+      {
+        "name": "health",
+        "label": "Health"
+      },
+      {
+        "name": "most",
+        "label": "Maximum health"
+      }
+    ],
+    "holds": false,
+    "breaks": [
+      [
+        50,
+        30
+      ]
+    ],
+    "safe": [
+      [
+        10,
+        100
+      ],
+      [
+        90,
+        100
+      ],
+      [
+        100,
+        100
+      ]
+    ],
+    "why": "If something has pushed your maximum below your health, say a curse, the potion cuts you down to that maximum. The code assumed that health is never above the maximum, and nothing in it makes that true."
+  },
+  {
+    "id": "r08_trade",
+    "title": "Fair trade",
+    "story": "You give some coins to a friend. The game only allows it if you have enough.",
+    "code": "give(amount, mine, friend):\n  if amount is at most mine:\n    I have mine − amount\n    my friend has friend + amount\n  otherwise: nothing changes",
+    "claim": "Together, we have as many coins as before.",
+    "inputs": [
+      {
+        "name": "amount",
+        "label": "Coins to give"
+      },
+      {
+        "name": "mine",
+        "label": "My coins"
+      },
+      {
+        "name": "friend",
+        "label": "My friend's coins"
+      }
+    ],
+    "holds": true,
+    "breaks": [],
+    "safe": [
+      [
+        3,
+        5,
+        2
+      ],
+      [
+        6,
+        5,
+        2
+      ],
+      [
+        5,
+        5,
+        0
+      ]
+    ],
+    "why": "When the trade goes through, the coins I lose are exactly the coins my friend gains, and when it doesn't, nothing moves. AnTT proved that no coin is made or lost, whatever the three numbers are."
+  },
+  {
+    "id": "r09_speed",
+    "title": "Speed limit",
+    "story": "A racing game keeps your speed between the track's slowest and fastest allowed speeds.",
+    "code": "limit(slowest, fastest, speed):\n  if speed is less than slowest: go slowest\n  otherwise, if fastest is less than speed: go fastest\n  otherwise: go speed",
+    "claim": "The speed you get is at least slowest and at most fastest.",
+    "inputs": [
+      {
+        "name": "slowest",
+        "label": "Slowest allowed"
+      },
+      {
+        "name": "fastest",
+        "label": "Fastest allowed"
+      },
+      {
+        "name": "speed",
+        "label": "Your speed"
+      }
+    ],
+    "holds": false,
+    "breaks": [
+      [
+        50,
+        30,
+        40
+      ]
+    ],
+    "safe": [
+      [
+        10,
+        50,
+        5
+      ],
+      [
+        10,
+        50,
+        99
+      ],
+      [
+        10,
+        50,
+        30
+      ],
+      [
+        20,
+        20,
+        7
+      ]
+    ],
+    "why": "Nothing stops a track from being set up with slowest bigger than fastest, and then no speed is between them. The code quietly assumed the two limits were the right way round."
+  },
+  {
+    "id": "r10_boss",
+    "title": "Final boss: the patched trade",
+    "story": "An update changed the trade rule. It looks almost the same as in round 8.",
+    "code": "give(amount, mine, friend):\n  if amount is at most mine + 1:\n    I have mine − amount\n    my friend has friend + amount\n  otherwise: nothing changes",
+    "claim": "Together, we have as many coins as before.",
+    "inputs": [
+      {
+        "name": "amount",
+        "label": "Coins to give"
+      },
+      {
+        "name": "mine",
+        "label": "My coins"
+      },
+      {
+        "name": "friend",
+        "label": "My friend's coins"
+      }
+    ],
+    "holds": false,
+    "breaks": [
+      [
+        6,
+        5,
+        2
+      ],
+      [
+        1,
+        0,
+        0
+      ]
+    ],
+    "safe": [
+      [
+        5,
+        5,
+        2
+      ],
+      [
+        7,
+        5,
+        2
+      ],
+      [
+        0,
+        0,
+        0
+      ]
+    ],
+    "why": "Give exactly one coin more than you have and the trade still goes through: you drop to 0, your friend gets the full amount, and a coin appears from nowhere. Tests almost never try that one exact number, which is how bugs like this get into real games and real banks."
+  }
+]

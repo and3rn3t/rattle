@@ -1,0 +1,16 @@
+-- Round 6: a coupon takes coins off the price.
+
+from Prim.Native.Nat use ℕ, ◌-◌
+from native.Bool use leb
+from std.Bool use Bool, false, true
+from std.Path use refl, ◌≡◌
+
+abbrev cost : ℕ → ℕ → ℕ
+cost price coupon = price - coupon
+
+-- The claim, as a test on given numbers: you never pay more than the price.
+abbrev ok : ℕ → ℕ → Bool
+ok price coupon = leb (cost price coupon) price
+
+claim : (price coupon : ℕ) → ok price coupon ≡ true
+claim price coupon = grind

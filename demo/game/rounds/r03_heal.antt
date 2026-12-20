@@ -1,0 +1,16 @@
+-- Round 3: take a hit, then heal the same amount.
+
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌
+from native.Bool use eqb
+from std.Bool use Bool, false, true
+from std.Path use refl, ◌≡◌
+
+abbrev after : ℕ → ℕ → ℕ
+after health damage = (health - damage) + damage
+
+-- The claim, as a test on given numbers: you end with the health you started with.
+abbrev ok : ℕ → ℕ → Bool
+ok health damage = eqb (after health damage) health
+
+claim : (health damage : ℕ) → ok health damage ≡ true
+claim health damage = grind

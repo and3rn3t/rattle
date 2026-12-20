@@ -1,0 +1,16 @@
+-- Round 4: keep the better of two scores.
+
+from Prim.Native.Nat use ℕ
+from native.Bool use leb
+from std.Bool use Bool, cond, false, true
+from std.Path use refl, ◌≡◌
+
+abbrev best : ℕ → ℕ → ℕ
+best old latest = cond (leb old latest) latest old
+
+-- The claim, as a test on given numbers: the kept score is lower than neither.
+abbrev ok : ℕ → ℕ → Bool
+ok old latest = cond (leb old (best old latest)) (leb latest (best old latest)) false
+
+claim : (old latest : ℕ) → ok old latest ≡ true
+claim old latest = grind
